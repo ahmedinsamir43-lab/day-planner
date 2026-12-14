@@ -111,6 +111,10 @@ export function LandingView() {
       <main>
         <section aria-labelledby="hero-title" className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pt-16 lg:pb-28">
           <div className="rise">
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line-strong px-3 py-1 text-sm text-muted">
+              <span className="size-1.5 rounded-full bg-accent-ink" />
+              {t('beta')}
+            </p>
             <h1 id="hero-title" className="text-5xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
               {t('heroA')} <span className="accent-serif text-accent-ink">{t('heroB')}</span>
             </h1>
@@ -124,6 +128,7 @@ export function LandingView() {
               </a>
             </div>
             <p className="mt-5 text-sm text-muted">{t('heroNote')}</p>
+            <p className="mt-2 max-w-xl text-sm text-muted">{t('betaNote')}</p>
           </div>
           <div className="mx-auto w-full max-w-md lg:max-w-none">
             <DayMock />

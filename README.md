@@ -2,6 +2,8 @@
 
 Ein Tagesplaner für den Browser: Aufgaben sammeln, auf Tage verteilen und der Reihe nach erledigen. Als einfache Liste zum Abhaken oder als Zeitblöcke im Kalender. Ohne Konto, alle Daten bleiben auf dem Gerät.
 
+> **Beta.** dayplanner ist in der Erprobung: Funktionen können sich noch ändern. Live unter [samir-ahmedin.de/dayplanner](https://samir-ahmedin.de/dayplanner/).
+
 ![Tagesansicht im Timeboxing-Modus](docs/screenshots/day-timeboxing.png)
 
 ## Was die App kann

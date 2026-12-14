@@ -450,7 +450,9 @@
     "f5": "Rubriken für alles andere",
     "f5Text": "Rezepte, Bücher, Filme, Ideen: eigene Listen mit eigenen Spalten. Jeder Eintrag kann einen Link, ein PDF und eine Notiz tragen.",
     "f6": "Deine Tagesansicht",
-    "f6Text": "Du bestimmst, was der Tag zeigt: Termine, Eingang, Zeitplan oder deine Rubriken, in der Reihenfolge und Spalte, die dir passt."
+    "f6Text": "Du bestimmst, was der Tag zeigt: Termine, Eingang, Zeitplan oder deine Rubriken, in der Reihenfolge und Spalte, die dir passt.",
+    "beta": "Beta · in der Erprobung",
+    "betaNote": "dayplanner ist eine Testversion: Funktionen können sich noch ändern. Lade ab und zu eine Sicherung in den Einstellungen herunter."
   },
   "collections": {
     "title": "Rubriken",

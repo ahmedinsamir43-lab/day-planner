@@ -450,7 +450,9 @@
     "f5": "Collections for everything else",
     "f5Text": "Recipes, books, films, ideas: lists of your own with columns of your own. Every entry can carry a link, a PDF and a note.",
     "f6": "Your day screen",
-    "f6Text": "You decide what the day shows: appointments, inbox, timeline or your collections, in the order and column that suit you."
+    "f6Text": "You decide what the day shows: appointments, inbox, timeline or your collections, in the order and column that suit you.",
+    "beta": "Beta · being tried out",
+    "betaNote": "dayplanner is a test version: features may still change. Download a backup in the settings now and then."
   },
   "collections": {
     "title": "Collections",
