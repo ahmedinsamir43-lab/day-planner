@@ -164,14 +164,17 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
           const color = own ?? (external ? 'var(--line-strong)' : 'var(--muted)')
           const height = Math.max(px(SNAP) - 2, px(endMin - startMin) - 2)
           const done = task?.status === 'done'
+          // Over is over: what lies behind the now-line is hatched like finished work, whether ticked or not.
+          const past = b.end <= now
           return (
             <div
               key={b.id}
               data-block-id={b.id}
+              data-past={past ? '' : undefined}
               data-faded={pale.has(b.id) ? '' : undefined}
               role="button"
               tabIndex={0}
-              aria-label={`${task?.title ?? b.title}, ${fmtTime(startMin)}–${fmtTime(endMin)}${external ? `, ${t('external')}` : ''}${done ? `, ${t('done')}` : ''}`}
+              aria-label={`${task?.title ?? b.title}, ${fmtTime(startMin)}–${fmtTime(endMin)}${external ? `, ${t('external')}` : ''}${done ? `, ${t('done')}` : past ? `, ${t('past')}` : ''}`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
@@ -179,14 +182,14 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
                   setEditing({ block: b })
                 }
               }}
-              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', done && 'hatch-done', pale.has(b.id) && 'faded', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
+              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', (done || past) && 'hatch-done', pale.has(b.id) && 'faded', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
               style={{
                 top: px(startMin) + 1,
                 height,
                 left: `calc(10px + ${col / n} * (100% - 14px))`,
                 width: `calc((100% - 14px) / ${n} - 2px)`,
                 borderColor: color,
-                backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 16%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 14 : 24}%, var(--surface))`,
+                backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 16%, var(--surface))' : `color-mix(in srgb, ${color} ${done || past ? 14 : 24}%, var(--surface))`,
                 ['--hatch' as string]: color,
               }}
             >
@@ -216,9 +219,8 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
           </div>
         )}
         {day === today && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: px(minutesOfDay(now)) - 4 }}>
-            <span className="size-2 rounded-full bg-accent-ink" />
-            <span className="h-px flex-1 bg-accent-ink" />
+          <div aria-hidden="true" data-now-line className="now-line pointer-events-none absolute inset-x-0 z-10" style={{ top: px(minutesOfDay(now)) }}>
+            <span className="now-line-dot" />
           </div>
         )}
       </>

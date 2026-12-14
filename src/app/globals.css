@@ -209,3 +209,37 @@ dialog::backdrop {
   opacity: 0.9;
   filter: none;
 }
+
+/* The line of now: a bright stroke with a dot at its start and a soft glow, strongest on the side of what is over. */
+.now-line {
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow:
+    0 0 6px 1px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 18px 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.now-line::before {
+  content: '';
+  position: absolute;
+  inset: -44px 0 2px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 20%, transparent), transparent);
+}
+.now-line::after {
+  content: '';
+  position: absolute;
+  inset: 2px 0 -14px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 10%, transparent), transparent);
+}
+.now-line-dot {
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--accent) 70%, transparent);
+}

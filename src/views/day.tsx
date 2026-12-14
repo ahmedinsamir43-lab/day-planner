@@ -85,6 +85,7 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
   const { blocks, fadedBlocks, allTasks, projectById } = useData()
   const [editing, setEditing] = useState<CalendarBlock | null>(null)
   const pale = new Set(fadedBlocks.map((x) => x.id))
+  const now = useNow(30_000)
   // A task let go here gets the next free time of the day.
   const { setNodeRef, isOver } = useDroppable({ id: `agenda:${day}`, data: { type: 'agenda', day } })
   const dragging = useDndContext().active !== null
@@ -108,6 +109,7 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
             const task = item.taskId ? allTasks.find((x) => x.id === item.taskId) : undefined
             const external = item.type === 'external'
             const done = task?.status === 'done'
+            const past = item.end <= now
             const own = blockColor(item, task, projectById)
             const color = own ?? (external ? 'var(--line-strong)' : 'var(--muted)')
             return (
@@ -116,14 +118,15 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
                   type="button"
                   onClick={() => setEditing(item)}
                   data-faded={pale.has(item.id) ? '' : undefined}
-                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', done && 'hatch-done', pale.has(item.id) && 'faded')}
-                  style={{ borderColor: color, backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
+                  data-past={past ? '' : undefined}
+                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', (done || past) && 'hatch-done', pale.has(item.id) && 'faded')}
+                  style={{ borderColor: color, backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done || past ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
                 >
                   <span className="tnum shrink-0 text-xs text-muted">
                     {fmtTime(startMin)}–{fmtTime(endMin)}
                   </span>
                   <span className="min-w-0 flex-1 truncate font-medium">{task?.title ?? item.title}</span>
-                  {done && <span className="sr-only">{b('done')}</span>}
+                  {done ? <span className="sr-only">{b('done')}</span> : past && <span className="sr-only">{b('past')}</span>}
                   {item.source === 'google' && <span className="shrink-0 text-xs text-muted">Google</span>}
                   {external && item.source !== 'google' && <span className="sr-only">{b('external')}</span>}
                 </button>

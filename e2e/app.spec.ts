@@ -361,6 +361,30 @@ test('a block is moved to work or private afterwards, and the hidden one stays p
   await expect(block).not.toHaveAttribute('data-faded', '')
 })
 
+test('what lies behind the now-line is hatched, in the day and in the week calendar', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Konzept 1h', 'Mails 30m')
+  await page.getByRole('button', { name: 'Timeboxing', exact: true }).click()
+  await page.getByRole('button', { name: 'Tag einplanen' }).click()
+  const first = page.getByRole('button', { name: /^Konzept, 08:00–09:00/ })
+  const second = page.getByRole('button', { name: /^Mails, 09:00–09:30/ })
+  await expect(first).not.toHaveAttribute('data-past', '')
+  await expect(page.locator('[data-now-line]')).toHaveCount(1)
+
+  // Ten past nine in the page (the test's clock starts at eight there): the first block is over, the second is running.
+  await page.clock.fastForward('01:10:00')
+  await expect(first).toHaveAttribute('data-past', '')
+  await expect(first).toHaveClass(/hatch-done/)
+  await expect(first).toHaveAccessibleName('Konzept, 08:00–09:00, vorbei')
+  await expect(second).not.toHaveAttribute('data-past', '')
+
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+  await expect(first).toHaveClass(/hatch-done/)
+  await expect(second).not.toHaveClass(/hatch-done/)
+  await expect(page.locator('[data-now-line]')).toHaveCount(1)
+})
+
 test('a task dropped on the appointments gets the next free time', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
   await page.reload()

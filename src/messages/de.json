@@ -317,7 +317,8 @@
     "space": "Bereich",
     "spaceBoth": "Beide",
     "spaceTask": "Der Bereich gilt für die Aufgabe.",
-    "spaceHint": "Ist der Bereich ausgeblendet, bleibt der Block blass sichtbar. „Beide“ ist immer voll zu sehen."
+    "spaceHint": "Ist der Bereich ausgeblendet, bleibt der Block blass sichtbar. „Beide“ ist immer voll zu sehen.",
+    "past": "vorbei"
   },
   "calendar": {
     "week": "Kalenderwoche {week}",
@@ -334,7 +335,7 @@
     "legendExternal": "Termin",
     "legendTracked": "Erfasste Zeit",
     "hint": "Ziehen im Raster legt einen Block an. Blöcke lassen sich verschieben und unten in der Länge ändern.",
-    "legendDone": "Erledigt",
+    "legendDone": "Erledigt oder vorbei",
     "shelfTitle": "Aufgaben",
     "shelfToggle": "Aufgaben ohne Uhrzeit neben dem Kalender zeigen",
     "shelfHint": "Zieh eine Aufgabe auf Tag und Uhrzeit. Ist die Zeit belegt, rückt sie in die nächste Lücke. Die Uhr gibt ihr die nächste freie Zeit, der Stift öffnet sie zum Bearbeiten.",

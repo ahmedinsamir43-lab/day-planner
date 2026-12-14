@@ -317,7 +317,8 @@
     "space": "Area",
     "spaceBoth": "Both",
     "spaceTask": "The area applies to the task.",
-    "spaceHint": "While its area is hidden, the block stays visible but pale. “Both” is always shown in full."
+    "spaceHint": "While its area is hidden, the block stays visible but pale. “Both” is always shown in full.",
+    "past": "over"
   },
   "calendar": {
     "week": "Week {week}",
@@ -334,7 +335,7 @@
     "legendExternal": "Appointment",
     "legendTracked": "Tracked time",
     "hint": "Drag in the grid to create a block. Blocks can be moved, and resized at the bottom.",
-    "legendDone": "Done",
+    "legendDone": "Done or over",
     "shelfTitle": "Tasks",
     "shelfToggle": "Show tasks without a time beside the calendar",
     "shelfHint": "Drag a task onto a day and time. If the time is taken, it moves to the nearest gap. The clock gives it the next free time, the pencil opens it for editing.",
