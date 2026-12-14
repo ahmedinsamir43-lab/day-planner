@@ -76,10 +76,12 @@ html[data-i18n-pending] body {
   visibility: hidden;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* In the base layer so a field that draws its own focus state can opt out with outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
 }
 
 button {

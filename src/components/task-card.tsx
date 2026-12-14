@@ -49,6 +49,8 @@ interface CardProps {
   selected?: boolean
   /** Narrow variant for the columns of the plan screen. */
   compact?: boolean
+  /** Small text next to the title, e.g. the day the task is planned for. */
+  note?: string
   /** Rendered inside the drag overlay: looks lifted, takes no input. */
   overlay?: boolean
   rootRef?: Ref<HTMLLIElement>
@@ -59,7 +61,7 @@ interface CardProps {
   dragging?: boolean
 }
 
-export function TaskCard({ task, mission, trackedMs, running, selected, compact, overlay, rootRef, style, rootProps, handleRef, handleProps, dragging }: CardProps) {
+export function TaskCard({ task, mission, trackedMs, running, selected, compact, note, overlay, rootRef, style, rootProps, handleRef, handleProps, dragging }: CardProps) {
   const t = useTranslations('task')
   const ui = useAppUI()
   const [completing, setCompleting] = useState(false)
@@ -94,6 +96,7 @@ export function TaskCard({ task, mission, trackedMs, running, selected, compact,
           </span>
         )}
       </button>
+      {note && <span className="shrink-0 text-xs text-muted">{note}</span>}
       {!compact && mission && (
         <span className="hidden max-w-44 items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-xs text-muted sm:inline-flex">
           <Dot color={mission.color} size={6} />

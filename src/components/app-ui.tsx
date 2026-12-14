@@ -8,6 +8,8 @@ export interface AppUI {
   /** The task the arrow keys are on; Space starts or stops its timer. */
   selectedId: string | null
   setSelectedId: (id: string | null) => void
+  /** Puts the cursor into the quick-add field, going to the home screen first if needed. */
+  newTask: () => void
   openPalette: () => void
   openShortcuts: () => void
 }

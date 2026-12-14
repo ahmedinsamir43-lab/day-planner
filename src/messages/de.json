@@ -93,6 +93,76 @@
     "weekStart": "Wochenbeginn",
     "monday": "Montag",
     "sunday": "Sonntag",
-    "weeklyGoal": "Wochenziel (Missionsstunden)"
+    "weeklyGoal": "Wochenziel (Missionsstunden)",
+    "shortcuts": "Tastenkürzel anzeigen"
+  },
+  "focus": {
+    "label": "Fokus",
+    "leave": "Fokus verlassen",
+    "noMission": "Ohne Mission",
+    "timer": "Erfasste Zeit",
+    "estimate": "geplant: {time}",
+    "start": "Starten",
+    "resume": "Weiter",
+    "pause": "Pause",
+    "complete": "Abschließen",
+    "hintTimer": "Timer",
+    "hintComplete": "abschließen",
+    "emptyAccent": "Geschafft.",
+    "emptyTitle": "Für heute ist nichts mehr offen.",
+    "emptyText": "Plane die nächste Aufgabe ein, oder lass es für heute gut sein.",
+    "back": "Zurück zu Home"
+  },
+  "palette": {
+    "title": "Befehlspalette",
+    "button": "Suchen",
+    "placeholder": "Suchen oder Befehl eingeben …",
+    "empty": "Nichts gefunden",
+    "newTask": "Neue Aufgabe",
+    "newMission": "Neue Mission",
+    "stopTimer": "Timer anhalten",
+    "shortcuts": "Tastenkürzel anzeigen",
+    "taskHint": "Aufgabe öffnen",
+    "theme": {
+      "light": "Helles Design",
+      "dark": "Dunkles Design",
+      "system": "Design wie System"
+    },
+    "group": {
+      "actions": "Aktionen",
+      "views": "Ansichten",
+      "missions": "Missionen",
+      "tasks": "Aufgaben"
+    }
+  },
+  "shortcuts": {
+    "title": "Tastenkürzel",
+    "ctrl": "Strg",
+    "space": "Leertaste",
+    "newTask": "Neue Aufgabe",
+    "focus": "Fokusansicht",
+    "palette": "Befehlspalette",
+    "navigate": "Aufgabe markieren",
+    "toggleTimer": "Timer der markierten Aufgabe starten oder anhalten",
+    "openTask": "Markierte Aufgabe öffnen",
+    "complete": "Aufgabe im Fokus abschließen",
+    "views": "Ansicht wechseln",
+    "escape": "Markierung aufheben, Fokus verlassen",
+    "help": "Diese Übersicht"
+  },
+  "missionDetail": {
+    "back": "Alle Missionen",
+    "edit": "Bearbeiten",
+    "notFound": "Diese Mission gibt es nicht (mehr).",
+    "openTasks": "Offene Aufgaben",
+    "addPlaceholder": "Aufgabe für diese Mission …",
+    "addHint": "Neue Aufgaben landen im Backlog. Im Plan ordnest du sie einem Tag zu.",
+    "noOpen": "Keine offenen Aufgaben.",
+    "backlog": "Backlog",
+    "today": "Heute",
+    "doneTasks": "Erledigt ({count})",
+    "history": "Verlauf",
+    "historyEmpty": "Noch keine Zeit erfasst. Starte den Timer auf einer Aufgabe dieser Mission.",
+    "achievedOn": "Erreicht am {date}"
   }
 }

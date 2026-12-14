@@ -1,6 +1,6 @@
 /* Pure rules and derived values over plain arrays. Nothing here touches the database or
    the clock: callers pass the rows and `now`, so every rule can be tested directly. */
-import { dayEnd, dayStart, minutesOfDay } from './dates'
+import { addDays, dayEnd, dayStart, minutesOfDay, toISO } from './dates'
 import type { CalendarBlock, ISODate, Mission, Task, TimeEntry } from './types'
 
 export const BACKLOG = 'backlog'
@@ -90,6 +90,14 @@ export function parseQuickAdd(text: string, missions: Mission[]): { title: strin
   return { title: rest, estimateMin, missionId }
 }
 
+/** The one task the focus screen shows: the task with the running timer, else the task the
+    keyboard cursor is on, else the first open task of today. */
+export function pickFocusTask(tasks: Task[], entries: TimeEntry[], today: ISODate, selectedId: string | null): Task | undefined {
+  const running = entries.find((e) => e.end === null)
+  const byId = (id: string | null | undefined) => (id ? tasks.find((t) => t.id === id && t.status === 'open') : undefined)
+  return byId(running?.taskId) ?? byId(selectedId) ?? openTasksOf(tasks, today)[0]
+}
+
 /* ---------- tracked time ---------- */
 
 export const runningEntry = (entries: TimeEntry[]): TimeEntry | undefined => entries.find((e) => e.end === null)
@@ -131,6 +139,20 @@ export function timeSplit(entries: TimeEntry[], tasks: Task[], from: number, to:
     split.byMission.set(missionId, (split.byMission.get(missionId) ?? 0) + ms)
   }
   return split
+}
+
+/** Tracked time per calendar day. An entry that crosses midnight counts on both days. */
+export function msByDay(entries: TimeEntry[], now: number): Map<ISODate, number> {
+  const out = new Map<ISODate, number>()
+  for (const e of entries) {
+    const end = e.end ?? now
+    if (end <= e.start) continue
+    for (let day = toISO(new Date(e.start)); dayStart(day) < end; day = addDays(day, 1)) {
+      const ms = overlapMs(e, dayStart(day), dayEnd(day), now)
+      if (ms > 0) out.set(day, (out.get(day) ?? 0) + ms)
+    }
+  }
+  return out
 }
 
 export const daySplit = (entries: TimeEntry[], tasks: Task[], day: ISODate, now: number): TimeSplit =>

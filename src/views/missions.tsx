@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { IconPlus } from '@/components/icons'
@@ -8,7 +9,6 @@ import { Button, cx } from '@/components/ui'
 import { useData, useNow } from '@/lib/data'
 import { addDays, dayEnd, dayStart, fmtHours, startOfWeek } from '@/lib/dates'
 import { timeSplit } from '@/lib/logic'
-import type { Mission } from '@/lib/types'
 
 export function MissionsView() {
   const t = useTranslations('missions')
@@ -16,7 +16,6 @@ export function MissionsView() {
   const { missions, tasks, entries, today, settings } = useData()
   const now = useNow(10_000)
   const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<Mission | null>(null)
 
   const weekStart = startOfWeek(today, settings.weekStart)
   const total = timeSplit(entries, tasks, 0, Number.MAX_SAFE_INTEGER, now).byMission
@@ -55,7 +54,7 @@ export function MissionsView() {
             return (
               <li key={m.id} className={cx('relative overflow-hidden rounded-2xl border border-line bg-surface', m.status !== 'active' && 'opacity-75')}>
                 <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ background: m.color }} />
-                <button type="button" onClick={() => setEditing(m)} className="block w-full p-5 pl-6 text-left">
+                <Link href={`/app/mission/?id=${m.id}`} className="block h-full p-5 pl-6">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="text-lg leading-snug font-semibold">{m.title}</h2>
                     {m.status !== 'active' && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-muted">{t(`status.${m.status}`)}</span>}
@@ -86,7 +85,7 @@ export function MissionsView() {
                       <p className="tnum mt-1 text-xs text-muted">{t('targetOf', { pct, hours: m.targetHours ?? 0 })}</p>
                     </div>
                   )}
-                </button>
+                </Link>
               </li>
             )
           })}
@@ -94,7 +93,6 @@ export function MissionsView() {
       )}
 
       {creating && <MissionDialog onClose={() => setCreating(false)} />}
-      {editing && <MissionDialog key={editing.id} mission={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }

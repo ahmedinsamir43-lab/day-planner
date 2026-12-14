@@ -93,6 +93,76 @@
     "weekStart": "Week starts on",
     "monday": "Monday",
     "sunday": "Sunday",
-    "weeklyGoal": "Weekly goal (mission hours)"
+    "weeklyGoal": "Weekly goal (mission hours)",
+    "shortcuts": "Show keyboard shortcuts"
+  },
+  "focus": {
+    "label": "Focus",
+    "leave": "Leave focus",
+    "noMission": "No mission",
+    "timer": "Tracked time",
+    "estimate": "planned: {time}",
+    "start": "Start",
+    "resume": "Resume",
+    "pause": "Pause",
+    "complete": "Complete",
+    "hintTimer": "timer",
+    "hintComplete": "complete",
+    "emptyAccent": "Done.",
+    "emptyTitle": "Nothing left open for today.",
+    "emptyText": "Plan the next task, or call it a day.",
+    "back": "Back to Home"
+  },
+  "palette": {
+    "title": "Command palette",
+    "button": "Search",
+    "placeholder": "Search or type a command …",
+    "empty": "Nothing found",
+    "newTask": "New task",
+    "newMission": "New mission",
+    "stopTimer": "Pause timer",
+    "shortcuts": "Show keyboard shortcuts",
+    "taskHint": "Open task",
+    "theme": {
+      "light": "Light theme",
+      "dark": "Dark theme",
+      "system": "Theme like system"
+    },
+    "group": {
+      "actions": "Actions",
+      "views": "Screens",
+      "missions": "Missions",
+      "tasks": "Tasks"
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "ctrl": "Ctrl",
+    "space": "Space",
+    "newTask": "New task",
+    "focus": "Focus screen",
+    "palette": "Command palette",
+    "navigate": "Select a task",
+    "toggleTimer": "Start or pause the timer of the selected task",
+    "openTask": "Open the selected task",
+    "complete": "Complete the task in focus",
+    "views": "Switch screen",
+    "escape": "Clear selection, leave focus",
+    "help": "This overview"
+  },
+  "missionDetail": {
+    "back": "All missions",
+    "edit": "Edit",
+    "notFound": "This mission does not exist (any more).",
+    "openTasks": "Open tasks",
+    "addPlaceholder": "Task for this mission …",
+    "addHint": "New tasks go to the backlog. Assign them to a day in the plan.",
+    "noOpen": "No open tasks.",
+    "backlog": "Backlog",
+    "today": "Today",
+    "doneTasks": "Done ({count})",
+    "history": "History",
+    "historyEmpty": "No time tracked yet. Start the timer on a task of this mission.",
+    "achievedOn": "Achieved on {date}"
   }
 }

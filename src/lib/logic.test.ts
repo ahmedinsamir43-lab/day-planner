@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, atMinutes, fmtClock, fmtHours, fmtMinutes, isoWeek, parseTime, startOfWeek } from './dates'
-import { BACKLOG, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
+import { BACKLOG, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
 import type { CalendarBlock, Mission, Task, TimeEntry } from './types'
 
 const MON = '2026-12-14'
@@ -103,6 +103,17 @@ describe('task lists', () => {
   })
 })
 
+describe('focus', () => {
+  it('shows the running task, else the selected one, else the first open task of today', () => {
+    const tasks = [task('a'), task('b'), task('c'), task('finished', { status: 'done' })]
+    expect(pickFocusTask(tasks, [], MON, null)!.id).toBe('a')
+    expect(pickFocusTask(tasks, [], MON, 'b')!.id).toBe('b')
+    expect(pickFocusTask(tasks, [entry('c', T0, null)], MON, 'b')!.id).toBe('c')
+    expect(pickFocusTask(tasks, [], MON, 'finished')!.id).toBe('a')
+    expect(pickFocusTask([task('later', { plannedFor: '2026-12-20' })], [], MON, null)).toBeUndefined()
+  })
+})
+
 describe('tracked time', () => {
   const tasks = [task('run', { missionId: 'm1' }), task('pitch', { missionId: 'm2' }), task('inbox')]
 
@@ -125,6 +136,14 @@ describe('tracked time', () => {
     expect(daySplit(night, tasks, '2026-12-15', 0).total).toBe(60 * MIN)
     expect(daySplit(night, tasks, '2026-12-16', 0).total).toBe(0)
     expect(timeSplit(night, tasks, atMinutes(MON, 0), atMinutes('2026-12-21', 0), 0).mission).toBe(120 * MIN)
+  })
+
+  it('groups time by day and splits entries at midnight', () => {
+    const entries = [entry('run', T0, T0 + 30 * MIN), entry('run', atMinutes(MON, 23 * 60), atMinutes('2026-12-15', 90)), entry('run', atMinutes('2026-12-15', 600), null)]
+    expect([...msByDay(entries, atMinutes('2026-12-15', 615))]).toEqual([
+      [MON, 90 * MIN],
+      ['2026-12-15', 105 * MIN],
+    ])
   })
 
   it('ignores time of tasks that no longer exist when splitting by mission', () => {
