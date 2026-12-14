@@ -16,7 +16,7 @@ import { Button, cx, Dot, IconButton, MenuItem, Popover, Segmented } from '@/com
 import { addWidget, cleanLayout, collectionOf, hiddenWidgets, removeWidget, REQUIRED, shiftWidget, switchColumn, type Column } from '@/lib/dashboard'
 import { useData, useNow } from '@/lib/data'
 import { addDays, atMinutes, dayMonthLong, dayOfMonth, fmtHours, fmtMinutes, fmtTime, minutesOfDay, rangeDays, startOfWeek, weekdayLong, weekdayShort } from '@/lib/dates'
-import { autoPlan, BACKLOG, blocksOfDay, nextFreeSlot, taskColor, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
+import { autoPlan, BACKLOG, blockColor, blocksOfDay, nextFreeSlot, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { demoData } from '@/lib/seed'
 import { DEFAULT_DASHBOARD, type CalendarBlock, type DayLayout, type ISODate, type Task } from '@/lib/types'
@@ -107,14 +107,15 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
             const task = item.taskId ? allTasks.find((x) => x.id === item.taskId) : undefined
             const external = item.type === 'external'
             const done = task?.status === 'done'
-            const color = external ? 'var(--line-strong)' : (taskColor(task, projectById) ?? 'var(--muted)')
+            const own = blockColor(item, task, projectById)
+            const color = own ?? (external ? 'var(--line-strong)' : 'var(--muted)')
             return (
               <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => setEditing(item)}
                   className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', done && 'hatch-done')}
-                  style={{ borderColor: color, backgroundColor: external ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
+                  style={{ borderColor: color, backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
                 >
                   <span className="tnum shrink-0 text-xs text-muted">
                     {fmtTime(startMin)}–{fmtTime(endMin)}

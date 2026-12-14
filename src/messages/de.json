@@ -304,7 +304,10 @@
     "fromGoogle": "Dieser Termin kommt aus deinem Google Kalender. Ändere ihn dort; nach der nächsten Synchronisierung steht er hier neu.",
     "trackedThatDay": "An diesem Tag erfasste Zeit",
     "done": "erledigt",
-    "duration": "Dauer"
+    "duration": "Dauer",
+    "color": "Farbe",
+    "colorNone": "Ohne Farbe",
+    "colorTask": "Die Farbe gilt für die Aufgabe und alle ihre Blöcke."
   },
   "calendar": {
     "week": "Kalenderwoche {week}",

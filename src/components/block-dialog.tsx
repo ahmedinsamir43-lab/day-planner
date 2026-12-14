@@ -5,14 +5,15 @@ import { useState } from 'react'
 import { useData } from '@/lib/data'
 import { atMinutes, fmtMinutes, fmtTime, minutesOfDay, parseTime, toISO } from '@/lib/dates'
 import { repo } from '@/lib/repo'
-import type { CalendarBlock } from '@/lib/types'
+import { PROJECT_COLORS, type CalendarBlock } from '@/lib/types'
 import { DurationChips } from './duration'
-import { Button, Dialog, Field, inputClass, Segmented } from './ui'
+import { Button, Dialog, Field, inputClass, Segmented, Swatches } from './ui'
 
 /** Creates a block from a drawn time span, or edits an existing one. */
 export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; draft?: { start: number; end: number }; onClose: () => void }) {
   const t = useTranslations('block')
   const c = useTranslations('common')
+  const task = useTranslations('task')
   const { tasks, settings } = useData()
   const [from] = useState(() => block ?? draft ?? { start: Date.now(), end: Date.now() + 3_600_000 })
   const [title, setTitle] = useState(block?.title ?? '')
@@ -22,8 +23,13 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
   const [start, setStart] = useState(fmtTime(minutesOfDay(from.start)))
   const [end, setEnd] = useState(fmtTime(minutesOfDay(from.end) || 1440).replace('24:00', '23:59'))
   const [error, setError] = useState(false)
+  // Undefined until a colour is picked here: until then the dialog shows the one that applies.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const choices = tasks.filter((x) => x.status === 'open' || x.id === block?.taskId).sort((a, b) => a.title.localeCompare(b.title))
   const linked = type === 'planned' && taskId ? tasks.find((x) => x.id === taskId) : undefined
+
+  // With a task the block wears the task's colour, so that is the one edited here; without one, its own.
+  const color = picked !== undefined ? picked : linked ? (linked.color ?? null) : (block?.color ?? null)
 
   const startMin = parseTime(start)
   const endMin = parseTime(end)
@@ -44,7 +50,8 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
     if (!name) return setError(true)
     // An appointment takes time in both halves of life; a planned block belongs to the one on screen.
     const space = type === 'external' || settings.space === 'all' ? null : settings.space
-    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e), space: block ? block.space : space }
+    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e), space: block ? block.space : space, color: linked ? null : color }
+    if (linked && picked !== undefined) await repo.updateTask(linked.id, { color: picked })
     if (block) await repo.updateBlock(block.id, data)
     else await repo.addBlock(data)
     onClose()
@@ -118,6 +125,10 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
             {length !== null && <span className="tnum ml-2 font-normal">{fmtMinutes(length)}</span>}
           </p>
           <DurationChips label={t('duration')} value={length} onPick={(min) => startMin !== null && setEnd(clock(startMin + min))} />
+        </div>
+        <div>
+          <Swatches legend={t('color')} name="block-color" colors={PROJECT_COLORS} value={color} onChange={setPicked} noneLabel={linked ? (linked.projectId ? task('colorOfProject') : task('colorNone')) : t('colorNone')} />
+          {linked && <p className="mt-1.5 text-xs text-muted">{t('colorTask')}</p>}
         </div>
         {error && (
           <p role="alert" className="text-sm text-danger">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, atMinutes, fmtClock, fmtHours, fmtMinutes, isoWeek, parseTime, startOfWeek } from './dates'
-import { autoPlan, BACKLOG, freeSlot, nextFreeSlot, taskColor, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
+import { autoPlan, BACKLOG, blockColor, freeSlot, nextFreeSlot, taskColor, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
 import type { CalendarBlock, Project, Task, TimeEntry } from './types'
 
 const MON = '2026-12-14'
@@ -243,6 +243,13 @@ describe('the colour of a task', () => {
     expect(taskColor(task('c', { color: null, projectId: 'Relaunch' }), byId)).toBe('#111111')
     expect(taskColor(task('d'), byId)).toBeUndefined()
     expect(taskColor(undefined, byId)).toBeUndefined()
+  })
+
+  it('gives a block the colour of its task, and without a task its own', () => {
+    expect(blockColor({ color: '#a8a352' }, undefined, byId)).toBe('#a8a352')
+    expect(blockColor({ color: null }, undefined, byId)).toBeUndefined()
+    expect(blockColor({ color: '#a8a352' }, task('e', { color: '#c9755f' }), byId)).toBe('#c9755f')
+    expect(blockColor({ color: '#a8a352' }, task('f'), byId)).toBeUndefined()
   })
 })
 

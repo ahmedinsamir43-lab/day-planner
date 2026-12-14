@@ -188,6 +188,40 @@ test('a task gets a colour of its own, shown on the card and in the schedule', a
   await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '')
 })
 
+test('a block is given a colour in its dialog: its own, or the one of its task', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Sport machen 1h')
+  await page.getByRole('button', { name: 'Timeboxing', exact: true }).click()
+  await page.getByRole('button', { name: 'Tag einplanen' }).click()
+  const swatch = (dialog: Locator, name: string) => dialog.locator('label').filter({ has: page.getByRole('radio', { name, exact: true }) })
+
+  // A block of a task: the colour picked here is the task's, so card and block match.
+  const taskBlock = page.getByRole('button', { name: 'Sport machen, 08:00–09:00' })
+  await taskBlock.press('Enter')
+  const edit = page.getByRole('dialog', { name: 'Block bearbeiten' })
+  await expect(edit.getByRole('radio', { name: 'Keine eigene Farbe' })).toBeChecked()
+  await swatch(edit, 'Farbe 1').click()
+  await edit.getByRole('button', { name: 'Speichern' }).click()
+  await expect(taskBlock).toHaveCSS('border-left-color', 'rgb(201, 117, 95)')
+  await expect(dayList(page).getByRole('listitem').first().locator('[data-task-color]')).toHaveAttribute('data-task-color', '#c9755f')
+
+  // An appointment without a task keeps a colour of its own.
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+  await page.getByRole('button', { name: 'Block', exact: true }).click()
+  const create = page.getByRole('dialog', { name: 'Neuer Block' })
+  await create.getByRole('button', { name: 'Termin', exact: true }).click()
+  await create.getByLabel('Titel').fill('Zahnarzt')
+  await swatch(create, 'Farbe 4').click()
+  await create.getByRole('button', { name: 'Speichern' }).click()
+  const own = page.getByRole('button', { name: /^Zahnarzt, / })
+  await expect(own).toHaveCSS('border-left-color', 'rgb(111, 154, 106)')
+  await page.reload()
+  await expect(own).toHaveCSS('border-left-color', 'rgb(111, 154, 106)')
+  await own.press('Enter')
+  await expect(edit.getByRole('radio', { name: 'Farbe 4', exact: true })).toBeChecked()
+})
+
 test('the duration of a task is picked with a click, and its time box follows', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
   await page.reload()

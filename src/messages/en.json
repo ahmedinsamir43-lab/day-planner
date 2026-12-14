@@ -304,7 +304,10 @@
     "fromGoogle": "This appointment comes from your Google Calendar. Change it there; after the next sync it is updated here.",
     "trackedThatDay": "Time tracked that day",
     "done": "done",
-    "duration": "Duration"
+    "duration": "Duration",
+    "color": "Colour",
+    "colorNone": "No colour",
+    "colorTask": "The colour applies to the task and all its blocks."
   },
   "calendar": {
     "week": "Week {week}",

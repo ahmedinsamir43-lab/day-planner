@@ -54,6 +54,8 @@ export interface CalendarBlock {
   start: number
   end: number
   type: 'planned' | 'external'
+  /** Its own colour, one of PROJECT_COLORS. Only used while the block belongs to no task: with a task it shows the task's colour. */
+  color?: string | null
   /** null: shown in both spaces, like appointments that take time either way. */
   space: Space | null
   /** Where the block comes from. Blocks from Google are replaced on every sync. */

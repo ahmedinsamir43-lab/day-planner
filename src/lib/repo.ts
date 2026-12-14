@@ -24,7 +24,7 @@ export interface NewTask {
   at?: 'top' | 'bottom'
 }
 
-export type NewBlock = Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type'> & Partial<Pick<CalendarBlock, 'taskId' | 'space'>>
+export type NewBlock = Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type'> & Partial<Pick<CalendarBlock, 'taskId' | 'space' | 'color'>>
 
 /** Everything except pasted images and attached files, as written to and read from a backup file. */
 export interface Backup {
@@ -234,7 +234,7 @@ export function makeRepo(db: PlannerDB) {
     },
 
     /** Changes a block. When the only time box of a task gets a new length, that is the task's duration from then on. */
-    async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space'>>): Promise<void> {
+    async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space' | 'color'>>): Promise<void> {
       await db.transaction('rw', db.blocks, db.tasks, async () => {
         const old = await db.blocks.get(id)
         if (!old) return

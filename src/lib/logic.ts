@@ -279,6 +279,11 @@ export function taskColor(task: Pick<Task, 'color' | 'projectId'> | undefined, p
   return task.color || (task.projectId ? projectById.get(task.projectId)?.color : undefined)
 }
 
+/** The colour a block shows: the one of its task, and without a task its own. Undefined: the default look. */
+export function blockColor(block: Pick<CalendarBlock, 'color'>, task: Pick<Task, 'color' | 'projectId'> | undefined, projectById: Map<string, Project>): string | undefined {
+  return task ? taskColor(task, projectById) : block.color || undefined
+}
+
 /* ---------- placing one task on the timeline ---------- */
 
 type Span = { startMin: number; endMin: number }
