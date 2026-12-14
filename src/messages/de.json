@@ -35,7 +35,9 @@
     "emptyText": "Schreib die erste Aufgabe ins Feld oben und drück Enter.",
     "emptyNoMissions": "Leg zuerst unter „Missionen“ ein Ziel an, oder schreib einfach die erste Aufgabe ins Feld oben.",
     "emptyFiltered": "Keine Aufgaben für diesen Filter",
-    "done": "Erledigt ({count})"
+    "done": "Erledigt ({count})",
+    "timeline": "Zeitleiste",
+    "timelineHint": "Zieh eine Aufgabe hierher, um ihr eine Uhrzeit zu geben."
   },
   "task": {
     "dialogTitle": "Aufgabe",
@@ -164,5 +166,42 @@
     "history": "Verlauf",
     "historyEmpty": "Noch keine Zeit erfasst. Starte den Timer auf einer Aufgabe dieser Mission.",
     "achievedOn": "Erreicht am {date}"
+  },
+  "block": {
+    "newTitle": "Neuer Block",
+    "editTitle": "Block bearbeiten",
+    "type": "Art",
+    "planned": "Geplant",
+    "external": "Fremdtermin",
+    "task": "Aufgabe",
+    "taskHint": "Der Block übernimmt Titel und Missionsfarbe der Aufgabe.",
+    "noTask": "Keine Aufgabe",
+    "title": "Titel",
+    "plannedPlaceholder": "z. B. Tagesplanung",
+    "externalPlaceholder": "z. B. Zahnarzt",
+    "date": "Tag",
+    "start": "Von",
+    "end": "Bis",
+    "error": "Bitte Titel angeben; das Ende muss nach dem Anfang liegen."
+  },
+  "calendar": {
+    "week": "Kalenderwoche {week}",
+    "prev": "Vorige Woche",
+    "next": "Nächste Woche",
+    "thisWeek": "Diese Woche",
+    "add": "Block",
+    "legendPlanned": "Geplant (Missionsfarbe)",
+    "legendExternal": "Fremdtermin",
+    "legendTracked": "Erfasste Zeit",
+    "hint": "Ziehen legt einen Block an. Blöcke lassen sich verschieben und unten in der Länge ändern."
+  },
+  "plan": {
+    "title": "Plan",
+    "intro": "Die nächsten sieben Tage. Zieh Aufgaben auf den Tag, an dem du sie angehen willst.",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "add": "Aufgabe …",
+    "backlog": "Backlog",
+    "backlogHint": "Noch ohne Tag, sortiert nach Mission. Zieh eine Aufgabe nach oben in einen Tag, um sie einzuplanen."
   }
 }

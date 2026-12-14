@@ -35,7 +35,9 @@
     "emptyText": "Type your first task into the field above and press Enter.",
     "emptyNoMissions": "Create a goal under \"Missions\" first, or just type your first task into the field above.",
     "emptyFiltered": "No tasks for this filter",
-    "done": "Done ({count})"
+    "done": "Done ({count})",
+    "timeline": "Timeline",
+    "timelineHint": "Drag a task here to give it a time."
   },
   "task": {
     "dialogTitle": "Task",
@@ -164,5 +166,42 @@
     "history": "History",
     "historyEmpty": "No time tracked yet. Start the timer on a task of this mission.",
     "achievedOn": "Achieved on {date}"
+  },
+  "block": {
+    "newTitle": "New block",
+    "editTitle": "Edit block",
+    "type": "Kind",
+    "planned": "Planned",
+    "external": "Appointment",
+    "task": "Task",
+    "taskHint": "The block takes the title and mission colour of the task.",
+    "noTask": "No task",
+    "title": "Title",
+    "plannedPlaceholder": "e.g. Daily planning",
+    "externalPlaceholder": "e.g. Dentist",
+    "date": "Day",
+    "start": "From",
+    "end": "To",
+    "error": "Please enter a title; the end must be after the start."
+  },
+  "calendar": {
+    "week": "Week {week}",
+    "prev": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "add": "Block",
+    "legendPlanned": "Planned (mission colour)",
+    "legendExternal": "Appointment",
+    "legendTracked": "Tracked time",
+    "hint": "Drag to create a block. Blocks can be moved, and resized at the bottom edge."
+  },
+  "plan": {
+    "title": "Plan",
+    "intro": "The next seven days. Drag tasks onto the day you want to tackle them.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "add": "Task …",
+    "backlog": "Backlog",
+    "backlogHint": "No day yet, sorted by mission. Drag a task up into a day to plan it."
   }
 }

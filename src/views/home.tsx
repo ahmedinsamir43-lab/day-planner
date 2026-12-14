@@ -1,6 +1,6 @@
 'use client'
 
-import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useLocale, useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
@@ -8,9 +8,10 @@ import { useAppUI } from '@/components/app-ui'
 import { IconFilter } from '@/components/icons'
 import { QuickAdd } from '@/components/quick-add'
 import { SortableTaskCard, TaskCard } from '@/components/task-card'
+import { TimeGrid } from '@/components/time-grid'
 import { cx, Dot, MenuItem, Popover } from '@/components/ui'
 import { useData, useNow } from '@/lib/data'
-import { addDays, dayEnd, dayMonthLong, dayStart, fmtHours, startOfWeek, weekdayLong } from '@/lib/dates'
+import { addDays, atMinutes, dayEnd, dayMonthLong, dayStart, fmtHours, startOfWeek, weekdayLong } from '@/lib/dates'
 import { daySplit, doneTasksOf, openTasksOf, runningEntry, timeSplit, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { Task } from '@/lib/types'
@@ -53,6 +54,16 @@ function Header() {
   )
 }
 
+const HOUR = 48
+const isTimeline = (id: unknown) => String(id).startsWith('timeline:')
+
+/** Over the timeline, the timeline wins; anywhere else the list sorts as usual. */
+const collision: CollisionDetection = (args) => {
+  const timeline = pointerWithin(args).find((hit) => isTimeline(hit.id))
+  if (timeline) return [timeline]
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((d) => !isTimeline(d.id)) })
+}
+
 export function HomeView() {
   const t = useTranslations('home')
   const c = useTranslations('common')
@@ -81,9 +92,22 @@ export function HomeView() {
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setDragId(null)
     if (!over || active.id === over.id) return
+    const task = tasks.find((x) => x.id === active.id)
+    if (!task) return
+    if (isTimeline(over.id)) {
+      // Dropped on the timeline: plan a block where the card's top edge was let go.
+      const column = document.querySelector(`[data-timeline-day="${today}"]`)
+      const card = active.rect.current.translated
+      if (!column || !card) return
+      const length = task.estimateMin ?? 30
+      const min = Math.round(((card.top - column.getBoundingClientRect().top) / HOUR) * 60 / 15) * 15
+      const start = Math.max(0, Math.min(min, 1440 - length))
+      void repo.addBlock({ taskId: task.id, title: task.title, type: 'planned', start: atMinutes(today, start), end: atMinutes(today, start + length) })
+      return
+    }
     // The position in the full list, so sorting a filtered view keeps hidden tasks in place.
     const index = allOpen.findIndex((x) => x.id === over.id)
-    if (index !== -1) void repo.moveTask(String(active.id), today, index)
+    if (index !== -1) void repo.moveTask(task.id, today, index)
   }
 
   const card = (task: Task) => ({
@@ -97,50 +121,50 @@ export function HomeView() {
   return (
     <div>
       <Header />
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="list-title" className="min-w-0">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 id="list-title" className="text-lg font-semibold">
-              {t('listTitle')}
-            </h2>
-            <Popover
-              trigger={(p) => (
-                <button type="button" {...p} className={cx('inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm', filter === 'all' ? 'border-line text-muted hover:text-ink' : 'border-accent-ink text-ink')}>
-                  <IconFilter size={15} />
-                  {filter === 'all' ? t('filter') : filter === 'none' ? c('noMission') : filterMission?.title}
-                </button>
-              )}
-            >
-              {(close) => {
-                const pick = (f: Filter) => () => {
-                  setFilter(f)
-                  close()
-                }
-                return (
-                  <>
-                    <MenuItem onClick={pick('all')} active={filter === 'all'}>
-                      {c('all')}
-                    </MenuItem>
-                    {activeMissions.map((m) => (
-                      <MenuItem key={m.id} onClick={pick(m.id)} active={filter === m.id}>
-                        <Dot color={m.color} />
-                        <span className="truncate">{m.title}</span>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <section aria-labelledby="list-title" className="min-w-0">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="list-title" className="text-lg font-semibold">
+                {t('listTitle')}
+              </h2>
+              <Popover
+                trigger={(p) => (
+                  <button type="button" {...p} className={cx('inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm', filter === 'all' ? 'border-line text-muted hover:text-ink' : 'border-accent-ink text-ink')}>
+                    <IconFilter size={15} />
+                    {filter === 'all' ? t('filter') : filter === 'none' ? c('noMission') : filterMission?.title}
+                  </button>
+                )}
+              >
+                {(close) => {
+                  const pick = (f: Filter) => () => {
+                    setFilter(f)
+                    close()
+                  }
+                  return (
+                    <>
+                      <MenuItem onClick={pick('all')} active={filter === 'all'}>
+                        {c('all')}
                       </MenuItem>
-                    ))}
-                    <MenuItem onClick={pick('none')} active={filter === 'none'}>
-                      <Dot />
-                      {c('noMission')}
-                    </MenuItem>
-                  </>
-                )
-              }}
-            </Popover>
-          </div>
+                      {activeMissions.map((m) => (
+                        <MenuItem key={m.id} onClick={pick(m.id)} active={filter === m.id}>
+                          <Dot color={m.color} />
+                          <span className="truncate">{m.title}</span>
+                        </MenuItem>
+                      ))}
+                      <MenuItem onClick={pick('none')} active={filter === 'none'}>
+                        <Dot />
+                        {c('noMission')}
+                      </MenuItem>
+                    </>
+                  )
+                }}
+              </Popover>
+            </div>
 
-          <QuickAdd plannedFor={today} missionId={filterMission ? filterMission.id : null} showInsertToggle />
-          <p className="mt-1.5 mb-4 text-xs text-muted">{t('addTip')}</p>
+            <QuickAdd plannedFor={today} missionId={filterMission ? filterMission.id : null} showInsertToggle />
+            <p className="mt-1.5 mb-4 text-xs text-muted">{t('addTip')}</p>
 
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
             <SortableContext items={open.map((x) => x.id)} strategy={verticalListSortingStrategy}>
               <ul className="space-y-2" aria-label={t('listTitle')}>
                 {open.map((task) => (
@@ -148,28 +172,38 @@ export function HomeView() {
                 ))}
               </ul>
             </SortableContext>
-            <DragOverlay>{dragTask && <ul><TaskCard {...card(dragTask)} overlay /></ul>}</DragOverlay>
-          </DndContext>
 
-          {open.length === 0 && done.length === 0 && (
-            <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
-              <p className="font-medium">{filter === 'all' ? t('emptyTitle') : t('emptyFiltered')}</p>
-              {filter === 'all' && <p className="mt-1 text-sm text-muted">{missions.length === 0 ? t('emptyNoMissions') : t('emptyText')}</p>}
+            {open.length === 0 && done.length === 0 && (
+              <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
+                <p className="font-medium">{filter === 'all' ? t('emptyTitle') : t('emptyFiltered')}</p>
+                {filter === 'all' && <p className="mt-1 text-sm text-muted">{missions.length === 0 ? t('emptyNoMissions') : t('emptyText')}</p>}
+              </div>
+            )}
+
+            {done.length > 0 && (
+              <>
+                <h3 className="mt-8 mb-2 text-sm font-medium text-muted">{t('done', { count: done.length })}</h3>
+                <ul className="space-y-2">
+                  {done.map((task) => (
+                    <TaskCard key={task.id} {...card(task)} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <aside aria-labelledby="timeline-title" className="hidden lg:block">
+            <div className="sticky top-20">
+              <h2 id="timeline-title" className="mb-1 text-lg font-semibold">
+                {t('timeline')}
+              </h2>
+              <p className="mb-3 text-xs text-muted">{t('timelineHint')}</p>
+              <TimeGrid days={[today]} hourHeight={HOUR} droppable className="h-[calc(100vh-15rem)] min-h-80 rounded-xl border border-line bg-surface" />
             </div>
-          )}
-
-          {done.length > 0 && (
-            <>
-              <h3 className="mt-8 mb-2 text-sm font-medium text-muted">{t('done', { count: done.length })}</h3>
-              <ul className="space-y-2">
-                {done.map((task) => (
-                  <TaskCard key={task.id} {...card(task)} />
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      </div>
+          </aside>
+        </div>
+        <DragOverlay>{dragTask && <ul><TaskCard {...card(dragTask)} overlay /></ul>}</DragOverlay>
+      </DndContext>
     </div>
   )
 }

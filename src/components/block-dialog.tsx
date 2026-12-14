@@ -1,0 +1,110 @@
+'use client'
+
+import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { useData } from '@/lib/data'
+import { atMinutes, fmtTime, minutesOfDay, parseTime, toISO } from '@/lib/dates'
+import { repo } from '@/lib/repo'
+import type { CalendarBlock } from '@/lib/types'
+import { Button, Dialog, Field, inputClass, Segmented } from './ui'
+
+/** Creates a block from a drawn time span, or edits an existing one. */
+export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; draft?: { start: number; end: number }; onClose: () => void }) {
+  const t = useTranslations('block')
+  const c = useTranslations('common')
+  const { tasks } = useData()
+  const [from] = useState(() => block ?? draft ?? { start: Date.now(), end: Date.now() + 3_600_000 })
+  const [title, setTitle] = useState(block?.title ?? '')
+  const [type, setType] = useState<CalendarBlock['type']>(block?.type ?? 'planned')
+  const [taskId, setTaskId] = useState(block?.taskId ?? '')
+  const [date, setDate] = useState(toISO(new Date(from.start)))
+  const [start, setStart] = useState(fmtTime(minutesOfDay(from.start)))
+  const [end, setEnd] = useState(fmtTime(minutesOfDay(from.end) || 1440).replace('24:00', '23:59'))
+  const [error, setError] = useState(false)
+  const choices = tasks.filter((x) => x.status === 'open' || x.id === block?.taskId).sort((a, b) => a.title.localeCompare(b.title))
+  const linked = type === 'planned' && taskId ? tasks.find((x) => x.id === taskId) : undefined
+
+  const save = async () => {
+    const s = parseTime(start)
+    const e = parseTime(end)
+    if (!date || s === null || e === null || e <= s) return setError(true)
+    const name = (linked?.title ?? title).trim()
+    if (!name) return setError(true)
+    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e) }
+    if (block) await repo.updateBlock(block.id, data)
+    else await repo.addBlock(data)
+    onClose()
+  }
+
+  return (
+    <Dialog title={block ? t('editTitle') : t('newTitle')} onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <Segmented<CalendarBlock['type']>
+          label={t('type')}
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'planned', label: t('planned') },
+            { value: 'external', label: t('external') },
+          ]}
+        />
+        {type === 'planned' && (
+          <Field label={t('task')} hint={t('taskHint')}>
+            <select className={inputClass} value={taskId} onChange={(e) => setTaskId(e.target.value)}>
+              <option value="">{t('noTask')}</option>
+              {choices.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {!linked && (
+          <Field label={t('title')}>
+            <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === 'external' ? t('externalPlaceholder') : t('plannedPlaceholder')} autoFocus />
+          </Field>
+        )}
+        <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-3">
+          <Field label={t('date')}>
+            <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
+          </Field>
+          <Field label={t('start')}>
+            <input type="time" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} required />
+          </Field>
+          <Field label={t('end')}>
+            <input type="time" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} required />
+          </Field>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {t('error')}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-3 pt-1">
+          {block ? (
+            <Button variant="danger" onClick={() => void repo.deleteBlock(block.id).then(onClose)}>
+              {c('delete')}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              {c('cancel')}
+            </Button>
+            <Button variant="primary" type="submit">
+              {c('save')}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
