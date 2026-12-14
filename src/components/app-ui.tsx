@@ -14,6 +14,9 @@ export interface AppUI {
   openPalette: () => void
   openShortcuts: () => void
   openSettings: () => void
+  /** Opens the dialog that brings entries over from another calendar. */
+  openImport: () => void
+  newCollection: () => void
 }
 
 export const AppUIContext = createContext<AppUI | null>(null)

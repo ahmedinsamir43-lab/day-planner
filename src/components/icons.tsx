@@ -44,3 +44,18 @@ export const IconCheck = (p: P) => <Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" 
 export const IconKeyboard = (p: P) => <Svg {...p}><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8" /></Svg>
 export const IconImage = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m5 17 4.5-4 3 2.5 3-3L20 16" /></Svg>
 export const IconSync = (p: P) => <Svg {...p}><path d="M4.5 12a7.5 7.5 0 0 1 13-5l2 2M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5l-2-2M4.5 19.5V15H9" /></Svg>
+export const IconEye = (p: P) => <Svg {...p}><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></Svg>
+export const IconEyeOff = (p: P) => <Svg {...p}><path d="M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.2 7.6A16.5 16.5 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.3 0 2.5-.3 3.6-.8M10 10.1a2.8 2.8 0 0 0 3.9 3.9" /></Svg>
+export const IconNote = (p: P) => <Svg {...p}><path d="M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z" /><path d="M8.5 12h7M8.5 15.5h5" /></Svg>
+export const IconLayout = (p: P) => <Svg {...p}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M14 4.5v15M14 11.5h6.5" /></Svg>
+export const IconUpload = (p: P) => <Svg {...p}><path d="M12 15.5V4.5M7.5 8.5 12 4l4.5 4.5M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15" /></Svg>
+export const IconCollections = (p: P) => <Svg {...p}><path d="M5 4.5h14M4 8.5h16" /><rect x="3.5" y="12" width="17" height="8" rx="2" /></Svg>
+export const IconLink = (p: P) => <Svg {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Svg>
+export const IconClip = (p: P) => <Svg {...p}><path d="M19 11.5 11.5 19a4.2 4.2 0 0 1-6-6l8-8a2.8 2.8 0 0 1 4 4l-8 8a1.4 1.4 0 0 1-2-2l7.5-7.5" /></Svg>
+export const IconStar = ({ filled, ...p }: P & { filled?: boolean }) => <Svg {...p}><path d="m12 4 2.5 5.2 5.5.8-4 4 1 5.6L12 17l-5 2.6 1-5.6-4-4 5.5-.8z" fill={filled ? 'currentColor' : 'none'} /></Svg>
+export const IconTable = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14" /></Svg>
+export const IconCards = (p: P) => <Svg {...p}><rect x="3.5" y="4.5" width="7" height="6.5" rx="1.5" /><rect x="13.5" y="4.5" width="7" height="6.5" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="6.5" rx="1.5" /></Svg>
+export const IconUp = (p: P) => <Svg {...p}><path d="M6 14.5l6-6 6 6" /></Svg>
+export const IconDown = (p: P) => <Svg {...p}><path d="M6 9.5l6 6 6-6" /></Svg>
+export const IconSwap = (p: P) => <Svg {...p}><path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 15.5H5M8.5 12 5 15.5 8.5 19" /></Svg>
+export const IconMore = (p: P) => <Svg {...p}><path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="2.6" /></Svg>

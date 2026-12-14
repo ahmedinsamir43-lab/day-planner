@@ -4,7 +4,8 @@ import { db as defaultDb, type PlannerDB } from './db'
 import { reconcileEvents, type IncomingEvent } from './google'
 import { BACKLOG, movePatches, openTasksOf, rolloverPatches, sortIndexFor, type ListKey } from './logic'
 import type { DemoData } from './seed'
-import { DEFAULT_SETTINGS, PROJECT_COLORS, type CalendarBlock, type ISODate, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
+import { cleanValue, normalizeLink } from './collections'
+import { DEFAULT_SETTINGS, PROJECT_COLORS, type CalendarBlock, type Collection, type CollectionField, type FieldType, type FieldValue, type ISODate, type Item, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
 
 export const uid = (): string => crypto.randomUUID()
 
@@ -23,7 +24,7 @@ export interface NewTask {
 
 export type NewBlock = Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type'> & Partial<Pick<CalendarBlock, 'taskId' | 'space'>>
 
-/** Everything except pasted images, as written to and read from a backup file. */
+/** Everything except pasted images and attached files, as written to and read from a backup file. */
 export interface Backup {
   app: 'dayplanner'
   version: 1
@@ -33,6 +34,9 @@ export interface Backup {
   timeEntries: TimeEntry[]
   blocks: CalendarBlock[]
   settings: Settings
+  /** Missing in backups written before collections existed. */
+  collections?: Collection[]
+  items?: Item[]
 }
 
 export function makeRepo(db: PlannerDB) {
@@ -228,6 +232,151 @@ export function makeRepo(db: PlannerDB) {
       await db.attachments.add({ id: uid(), taskId, blob, createdAt: now })
     },
 
+    /* ----- collections ----- */
+
+    async createCollection(input: { name: string; space: Space | null; color?: string; fields?: Array<Pick<CollectionField, 'name' | 'type'>> }, now = Date.now()): Promise<string | null> {
+      const name = input.name.trim()
+      if (!name) return null
+      const id = uid()
+      await db.transaction('rw', db.collections, async () => {
+        const all = await db.collections.toArray()
+        await db.collections.add({
+          id,
+          name,
+          color: input.color ?? PROJECT_COLORS[(all.length + 3) % PROJECT_COLORS.length],
+          space: input.space,
+          fields: (input.fields ?? []).filter((f) => f.name.trim()).map((f) => ({ id: uid(), name: f.name.trim(), type: f.type })),
+          view: 'table',
+          sortIndex: all.reduce((max, c) => Math.max(max, c.sortIndex), 0) + 1,
+          createdAt: now,
+        })
+      })
+      return id
+    },
+
+    async updateCollection(id: string, patch: Partial<Pick<Collection, 'name' | 'color' | 'space' | 'view'>>): Promise<void> {
+      if (patch.name !== undefined && !patch.name.trim()) return
+      await db.collections.update(id, patch.name === undefined ? patch : { ...patch, name: patch.name.trim() })
+    },
+
+    /** Removes a collection with its entries and their files. */
+    async deleteCollection(id: string): Promise<void> {
+      await db.transaction('rw', db.collections, db.items, db.files, async () => {
+        const itemIds = await db.items.where('collectionId').equals(id).primaryKeys()
+        await db.files.where('itemId').anyOf(itemIds).delete()
+        await db.items.bulkDelete(itemIds)
+        await db.collections.delete(id)
+      })
+    },
+
+    async addField(collectionId: string, name: string, type: FieldType): Promise<string | null> {
+      const title = name.trim()
+      if (!title) return null
+      const id = uid()
+      await db.transaction('rw', db.collections, async () => {
+        const c = await db.collections.get(collectionId)
+        if (c) await db.collections.update(collectionId, { fields: [...c.fields, { id, name: title, type }] })
+      })
+      return id
+    },
+
+    /** Renames a column or changes its type. Values that do not fit the new type are dropped. */
+    async updateField(collectionId: string, fieldId: string, patch: Partial<Pick<CollectionField, 'name' | 'type'>>): Promise<void> {
+      await db.transaction('rw', db.collections, db.items, async () => {
+        const c = await db.collections.get(collectionId)
+        const field = c?.fields.find((f) => f.id === fieldId)
+        if (!c || !field) return
+        const name = patch.name?.trim() || field.name
+        const type = patch.type ?? field.type
+        await db.collections.update(collectionId, { fields: c.fields.map((f) => (f.id === fieldId ? { ...f, name, type } : f)) })
+        if (type === field.type) return
+        await db.items
+          .where('collectionId')
+          .equals(collectionId)
+          .modify((item) => {
+            const value = cleanValue(type, item.values[fieldId])
+            if (value === null) delete item.values[fieldId]
+            else item.values[fieldId] = value
+          })
+      })
+    },
+
+    async removeField(collectionId: string, fieldId: string): Promise<void> {
+      await db.transaction('rw', db.collections, db.items, async () => {
+        const c = await db.collections.get(collectionId)
+        if (!c) return
+        await db.collections.update(collectionId, { fields: c.fields.filter((f) => f.id !== fieldId) })
+        await db.items
+          .where('collectionId')
+          .equals(collectionId)
+          .modify((item) => {
+            delete item.values[fieldId]
+          })
+      })
+    },
+
+    async addItem(collectionId: string, title: string, extra: Partial<Pick<Item, 'note' | 'link' | 'values'>> = {}, now = Date.now()): Promise<string | null> {
+      const name = title.trim()
+      if (!name) return null
+      const id = uid()
+      await db.transaction('rw', db.collections, db.items, async () => {
+        if (!(await db.collections.get(collectionId))) return
+        const siblings = await db.items.where('collectionId').equals(collectionId).toArray()
+        await db.items.add({
+          id,
+          collectionId,
+          title: name,
+          note: extra.note ?? '',
+          link: normalizeLink(extra.link ?? ''),
+          values: extra.values ?? {},
+          sortIndex: siblings.reduce((max, i) => Math.max(max, i.sortIndex), 0) + 1,
+          createdAt: now,
+        })
+      })
+      return (await db.items.get(id)) ? id : null
+    },
+
+    async updateItem(id: string, patch: Partial<Pick<Item, 'title' | 'note' | 'link'>>): Promise<void> {
+      const next = { ...patch }
+      if (next.title !== undefined) {
+        next.title = next.title.trim()
+        if (!next.title) delete next.title
+      }
+      if (next.link !== undefined) next.link = normalizeLink(next.link)
+      await db.items.update(id, next)
+    },
+
+    /** Sets one value of an entry; an empty value removes it. */
+    async setItemValue(id: string, fieldId: string, raw: FieldValue | null): Promise<void> {
+      await db.transaction('rw', db.collections, db.items, async () => {
+        const item = await db.items.get(id)
+        const field = item && (await db.collections.get(item.collectionId))?.fields.find((f) => f.id === fieldId)
+        if (!item || !field) return
+        const values = { ...item.values }
+        const value = cleanValue(field.type, raw)
+        if (value === null) delete values[fieldId]
+        else values[fieldId] = value
+        await db.items.update(id, { values })
+      })
+    },
+
+    async deleteItem(id: string): Promise<void> {
+      await db.transaction('rw', db.items, db.files, async () => {
+        await db.files.where('itemId').equals(id).delete()
+        await db.items.delete(id)
+      })
+    },
+
+    async addFile(itemId: string, blob: Blob, name: string, now = Date.now()): Promise<string> {
+      const id = uid()
+      await db.files.add({ id, itemId, name: name.trim() || 'Datei', blob, createdAt: now })
+      return id
+    },
+
+    async deleteFile(id: string): Promise<void> {
+      await db.files.delete(id)
+    },
+
     /* ----- Google Calendar ----- */
 
     /** Makes the Google blocks between two instants equal to what Google returned for that span:
@@ -276,6 +425,8 @@ export function makeRepo(db: PlannerDB) {
         timeEntries: await db.timeEntries.toArray(),
         blocks: await db.blocks.toArray(),
         settings: { ...DEFAULT_SETTINGS, ...settings },
+        collections: await db.collections.toArray(),
+        items: await db.items.toArray(),
       }
     },
 
@@ -283,8 +434,10 @@ export function makeRepo(db: PlannerDB) {
     async importBackup(raw: unknown): Promise<boolean> {
       const b = raw as Partial<Backup> | null
       if (!b || b.app !== 'dayplanner' || b.version !== 1 || !Array.isArray(b.tasks) || !Array.isArray(b.projects)) return false
-      await db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.attachments, db.settings], async () => {
-        await Promise.all([db.projects.clear(), db.tasks.clear(), db.timeEntries.clear(), db.blocks.clear(), db.attachments.clear(), db.settings.clear()])
+      await db.transaction('rw', db.tables, async () => {
+        await Promise.all(db.tables.map((table) => table.clear()))
+        await db.collections.bulkAdd(b.collections ?? [])
+        await db.items.bulkAdd(b.items ?? [])
         await db.projects.bulkAdd(b.projects as Project[])
         await db.tasks.bulkAdd(b.tasks as Task[])
         await db.timeEntries.bulkAdd(b.timeEntries ?? [])
@@ -296,8 +449,13 @@ export function makeRepo(db: PlannerDB) {
 
     /** Fills an empty app with example data. Does nothing, and returns false, once there are tasks or projects. */
     async loadDemo(data: DemoData): Promise<boolean> {
-      return db.transaction('rw', db.projects, db.tasks, db.timeEntries, db.blocks, async () => {
+      return db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.collections, db.items], async () => {
         if ((await db.tasks.count()) > 0 || (await db.projects.count()) > 0) return false
+        // Collections the user already made stay; the examples come only into an empty shelf.
+        if ((await db.collections.count()) === 0) {
+          await db.collections.bulkAdd(data.collections)
+          await db.items.bulkAdd(data.items)
+        }
         await db.projects.bulkAdd(data.projects)
         await db.tasks.bulkAdd(data.tasks)
         await db.timeEntries.bulkAdd(data.timeEntries)
@@ -306,10 +464,10 @@ export function makeRepo(db: PlannerDB) {
       })
     },
 
-    /** Removes every project, task, time entry, block and image. The settings stay. */
+    /** Removes every project, task, time entry, block, image, collection and file. The settings stay. */
     async clearAll(): Promise<void> {
-      await db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.attachments, db.settings], async () => {
-        await Promise.all([db.projects.clear(), db.tasks.clear(), db.timeEntries.clear(), db.blocks.clear(), db.attachments.clear()])
+      await db.transaction('rw', db.tables, async () => {
+        await Promise.all(db.tables.filter((table) => table.name !== 'settings').map((table) => table.clear()))
         await db.settings.update('settings', { googleSyncedAt: null })
       })
     },

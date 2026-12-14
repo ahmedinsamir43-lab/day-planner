@@ -6,7 +6,7 @@ import { todayISO } from './dates'
 import { db } from './db'
 import { inSpace } from './logic'
 import { repo } from './repo'
-import { DEFAULT_SETTINGS, type CalendarBlock, type ISODate, type Language, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
+import { DEFAULT_SETTINGS, type CalendarBlock, type Collection, type ISODate, type Item, type Language, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
 
 export interface Data {
   /** False until the first read from IndexedDB has come back. */
@@ -22,6 +22,11 @@ export interface Data {
   allProjects: Project[]
   allBlocks: CalendarBlock[]
   projectById: Map<string, Project>
+  /** The user's own lists that belong to the space on screen, in their order, and all of them. */
+  collections: Collection[]
+  allCollections: Collection[]
+  /** The entries of every collection; screens pick theirs by collectionId. */
+  items: Item[]
   settings: Settings
   /** The space new things are created in: the one on screen, or work while both are shown. */
   defaultSpace: Space
@@ -43,6 +48,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
   const entries = useLiveQuery(() => db.timeEntries.toArray(), [])
   const blocks = useLiveQuery(() => db.blocks.toArray(), [])
+  const collections = useLiveQuery(() => db.collections.toArray(), [])
+  const items = useLiveQuery(() => db.items.toArray(), [])
   const settingsRow = useLiveQuery(async () => (await db.settings.get('settings')) ?? null, [])
   // Server and first client render agree on German; the real language follows after mount.
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false)
@@ -59,7 +66,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const ready = projects !== undefined && tasks !== undefined && entries !== undefined && blocks !== undefined && settingsRow !== undefined
+  const ready = projects !== undefined && tasks !== undefined && entries !== undefined && blocks !== undefined && collections !== undefined && items !== undefined && settingsRow !== undefined
 
   useEffect(() => {
     if (ready) void repo.rollover(today)
@@ -67,6 +74,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data = useMemo<Data>(() => {
     const settings: Settings = settingsRow ? { ...DEFAULT_SETTINGS, ...settingsRow } : DEFAULT_SETTINGS
+    const allCollections = [...(collections ?? EMPTY)].sort((a, b) => a.sortIndex - b.sortIndex)
     const allProjects = projects ?? EMPTY
     const allTasks = tasks ?? EMPTY
     const allEntries = entries ?? EMPTY
@@ -85,12 +93,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       allProjects,
       allBlocks: blocks ?? EMPTY,
       projectById: new Map(allProjects.map((p) => [p.id, p])),
+      collections: allCollections.filter(visible),
+      allCollections,
+      items: items ?? EMPTY,
       settings,
       defaultSpace: settings.space === 'all' ? 'work' : settings.space,
       locale: !mounted ? 'de' : (settings.language ?? browserLanguage()),
       today,
     }
-  }, [ready, projects, tasks, entries, blocks, settingsRow, mounted, today])
+  }, [ready, projects, tasks, entries, blocks, collections, items, settingsRow, mounted, today])
 
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>
 }

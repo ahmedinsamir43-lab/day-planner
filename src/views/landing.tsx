@@ -57,12 +57,13 @@ function DayMock() {
         {MOCK.map(([key, start, hours, color]) => (
           <div
             key={key}
-            className={cx('absolute right-0 left-[3.25rem] flex items-baseline justify-between gap-3 overflow-hidden rounded-lg border-l-[3px] px-3 text-sm', hours < 0.75 ? 'py-0.5' : 'py-1.5', color === null && 'hatched')}
+            className={cx('absolute right-0 left-[3.25rem] flex items-baseline justify-between gap-3 overflow-hidden rounded-lg border-l-[3px] px-3 text-sm', hours < 0.75 ? 'py-0.5' : 'py-1.5', key === 'mock1' && 'hatch-done')}
             style={{
               top: (start - FIRST_HOUR) * HOUR + 1,
               height: hours * HOUR - 3,
               borderColor: color ?? 'var(--line-strong)',
-              background: color ? `color-mix(in srgb, ${color} 22%, var(--surface))` : 'color-mix(in srgb, var(--muted) 12%, var(--surface))',
+              backgroundColor: color ? `color-mix(in srgb, ${color} 22%, var(--surface))` : 'color-mix(in srgb, var(--muted) 14%, var(--surface))',
+              ['--hatch' as string]: color ?? 'var(--muted)',
             }}
           >
             <span className="truncate font-medium">{t(key)}</span>
@@ -172,8 +173,8 @@ export function LandingView() {
 
         <Section labelledBy="features-title" className="pb-24">
           <Heading id="features-title" a={t('featuresTitleA')} b={t('featuresTitleB')} />
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2">
-            {(['f1', 'f2', 'f3', 'f4'] as const).map((k) => (
+          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {(['f1', 'f2', 'f4', 'f5', 'f6', 'f3'] as const).map((k) => (
               <li key={k} className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
                 <h3 className="text-xl font-semibold">{t(k)}</h3>
                 <p className="mt-2 text-muted">{t(`${k}Text`)}</p>

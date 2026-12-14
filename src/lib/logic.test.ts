@@ -95,11 +95,13 @@ describe('task lists', () => {
 
   it('reads estimate and project out of a quick-add line', () => {
     const projects = [project('Halbmarathon laufen'), project('Kunden gewinnen')]
-    expect(parseQuickAdd('Intervalle 45m', projects)).toEqual({ title: 'Intervalle', estimateMin: 45, projectId: null })
-    expect(parseQuickAdd('Intervalle 1,5h #halb', projects)).toEqual({ title: 'Intervalle', estimateMin: 90, projectId: 'Halbmarathon laufen' })
-    expect(parseQuickAdd('Angebot #kunden 2 std', projects)).toEqual({ title: 'Angebot', estimateMin: 120, projectId: 'Kunden gewinnen' })
-    expect(parseQuickAdd('Kapitel 3 lesen', projects)).toEqual({ title: 'Kapitel 3 lesen', estimateMin: null, projectId: null })
-    expect(parseQuickAdd('Issue #412 ansehen', projects)).toEqual({ title: 'Issue #412 ansehen', estimateMin: null, projectId: null })
+    expect(parseQuickAdd('Intervalle 45m', projects)).toEqual({ title: 'Intervalle', estimateMin: 45, projectId: null, space: null })
+    expect(parseQuickAdd('Intervalle 1,5h #halb', projects)).toEqual({ title: 'Intervalle', estimateMin: 90, projectId: 'Halbmarathon laufen', space: null })
+    expect(parseQuickAdd('Angebot #kunden 2 std', projects)).toEqual({ title: 'Angebot', estimateMin: 120, projectId: 'Kunden gewinnen', space: null })
+    expect(parseQuickAdd('Kapitel 3 lesen', projects)).toEqual({ title: 'Kapitel 3 lesen', estimateMin: null, projectId: null, space: null })
+    expect(parseQuickAdd('Einkaufen @privat 30m', projects)).toEqual({ title: 'Einkaufen', estimateMin: 30, projectId: null, space: 'private' })
+    expect(parseQuickAdd('Mail an bob@work', projects).space).toBeNull()
+    expect(parseQuickAdd('Issue #412 ansehen', projects)).toEqual({ title: 'Issue #412 ansehen', estimateMin: null, projectId: null, space: null })
   })
 })
 

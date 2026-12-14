@@ -66,16 +66,29 @@ test('the keyboard reaches the important things', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Für heute ist nichts mehr offen')
 })
 
-test('work and private keep their tasks apart', async ({ page }) => {
+test('work and private keep their tasks apart, and each can be hidden', async ({ page }) => {
+  const space = (name: string) => page.getByRole('group', { name: 'Bereich' }).first().getByRole('button', { name, exact: true })
   await addTasks(page, 'Bericht abgeben')
-  await page.getByRole('button', { name: 'Privat', exact: true }).first().click()
+  await expect(space('Privat')).toHaveAttribute('aria-pressed', 'false')
+
+  // Show private as well, then hide work.
+  await space('Privat').click()
+  await expect(space('Privat')).toHaveAttribute('aria-pressed', 'true')
+  await space('Arbeit').click()
+  await expect(space('Arbeit')).toHaveAttribute('aria-pressed', 'false')
   await expect(dayList(page).getByRole('listitem')).toHaveCount(0)
   await addTasks(page, 'Einkaufen')
 
-  await page.getByRole('button', { name: 'Arbeit', exact: true }).first().click()
-  await expect(dayList(page).getByRole('listitem')).toHaveText([/Bericht abgeben/])
-  await page.getByRole('button', { name: 'Alle', exact: true }).first().click()
+  await space('Arbeit').click()
   await expect(dayList(page).getByRole('listitem')).toHaveCount(2)
+  await space('Privat').click()
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Bericht abgeben/])
+
+  // Hiding the only space on screen shows the other one instead of nothing.
+  await space('Arbeit').click()
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Einkaufen/])
+  await page.reload()
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Einkaufen/])
 })
 
 test('timeboxing gives the tasks of the day a time', async ({ page }) => {
@@ -95,7 +108,7 @@ test('timeboxing gives the tasks of the day a time', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Timeboxing', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('a pasted screenshot becomes a task with day and time', async ({ page, context }) => {
+test('a pasted screenshot is read and becomes a task with day and time', async ({ page, context }) => {
   test.slow()
   await page.clock.install({ time: new Date(2026, 11, 14, 10, 0) })
   await page.reload()
@@ -115,15 +128,153 @@ test('a pasted screenshot becomes a task with day and time', async ({ page, cont
     window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, cancelable: true }))
   }, png)
 
-  const dialog = page.getByRole('dialog', { name: 'Aufgabe aus Screenshot' })
-  await expect(dialog.getByText('Text erkannt')).toBeVisible({ timeout: 60_000 })
+  const dialog = page.getByRole('dialog', { name: 'Übertragen' })
+  await expect(dialog.getByText('1 Eintrag erkannt')).toBeVisible({ timeout: 60_000 })
   await expect(dialog.getByLabel('Titel')).toHaveValue('Angebot an Meier schicken')
-  await expect(dialog.getByLabel('Tag', { exact: false }).first()).toHaveValue('2026-12-18')
-  await expect(dialog.getByLabel('Uhrzeit', { exact: false })).toHaveValue('14:30')
-  await dialog.getByRole('button', { name: 'Aufgabe anlegen' }).click()
+  await expect(dialog.getByLabel('Tag')).toHaveValue('2026-12-18')
+  await expect(dialog.getByLabel('Beginn')).toHaveValue('14:30')
+  await expect(dialog.getByLabel('Art')).toHaveValue('task')
+  await dialog.getByRole('button', { name: '1 Eintrag übernehmen' }).click()
 
   await page.getByRole('button', { name: /^Freitag, 18\. Dezember/ }).click()
   await expect(dayList(page).getByRole('listitem')).toHaveText([/Angebot an Meier schicken/])
+})
+
+test('pasted calendar text is brought over as appointments and tasks', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 10, 0) })
+  await page.reload()
+  await expect(quickAdd(page)).toBeVisible()
+
+  const text = ['Dienstag, 15. Dezember 2026', '09:00 – 09:30 Standup', 'Kundentermin Keller', '10:00 - 11:30', 'Angebot fertig schreiben und abschicken'].join('\n')
+  await page.evaluate((t) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', t)
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, cancelable: true }))
+  }, text)
+
+  const dialog = page.getByRole('dialog', { name: 'Übertragen' })
+  await expect(dialog.getByText('3 Einträge erkannt')).toBeVisible()
+  const rows = dialog.getByRole('list', { name: 'Erkannte Einträge' }).getByRole('listitem')
+  await expect(rows.nth(1).getByLabel('Titel')).toHaveValue('Kundentermin Keller')
+  await expect(rows.nth(1).getByLabel('Beginn')).toHaveValue('10:00')
+  await expect(rows.nth(1).getByLabel('Ende')).toHaveValue('11:30')
+  await expect(rows.nth(1).getByLabel('Art')).toHaveValue('event')
+  await expect(rows.nth(2).getByLabel('Art')).toHaveValue('task')
+  await dialog.getByRole('button', { name: '3 Einträge übernehmen' }).click()
+
+  await page.getByRole('button', { name: /^Dienstag, 15\. Dezember/ }).click()
+  const agenda = page.getByRole('region', { name: 'Termine' })
+  await expect(agenda.getByRole('button')).toHaveText([/Termin hinzufügen|^$/, /09:00–09:30\s*Standup/, /10:00–11:30\s*Kundentermin Keller/])
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Angebot fertig schreiben und abschicken/])
+
+  // Pasted again, the appointments are recognised as already there.
+  await page.evaluate((t) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', t)
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, cancelable: true }))
+  }, text)
+  await expect(dialog.getByText('Abgewählte Termine stehen schon im Kalender.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '1 Eintrag übernehmen' })).toBeVisible()
+})
+
+test('a calendar file brings its appointments over, series included', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 10, 0) })
+  await page.reload()
+  await expect(quickAdd(page)).toBeVisible()
+
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:20261214T150000', 'DTEND:20261214T160000', 'SUMMARY:Budgetrunde', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART:20261208T090000', 'DTEND:20261208T093000', 'SUMMARY:Jour fixe', 'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+  await page.getByRole('button', { name: 'Übertragen', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Übertragen' })
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'kalender.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) })
+  await expect(dialog.getByText('4 Einträge erkannt')).toBeVisible()
+  await dialog.getByRole('button', { name: '4 Einträge übernehmen' }).click()
+
+  const agenda = page.getByRole('region', { name: 'Termine' })
+  await expect(agenda.getByText('Budgetrunde')).toBeVisible()
+  await page.getByRole('button', { name: /^Dienstag, 15\. Dezember/ }).click()
+  await expect(agenda.getByText('Jour fixe')).toBeVisible()
+})
+
+test('a collection holds entries with columns, a link and a file', async ({ page }) => {
+  await sidebar(page).getByRole('link', { name: 'Rubriken', exact: true }).click()
+  await page.getByRole('button', { name: 'Neue Rubrik' }).first().click()
+  const create = page.getByRole('dialog', { name: 'Neue Rubrik' })
+  await create.getByRole('button', { name: 'Rezepte' }).click()
+  await expect(create.getByLabel('Name')).toHaveValue('Rezepte')
+  await create.getByRole('button', { name: 'Anlegen' }).click()
+  await expect(page.getByRole('heading', { name: 'Rezepte', level: 1 })).toBeVisible()
+
+  await page.getByLabel('Neuer Eintrag').fill('One-Pot-Pasta')
+  await page.getByLabel('Neuer Eintrag').press('Enter')
+  const row = page.getByRole('row', { name: /One-Pot-Pasta/ })
+  await row.getByRole('button', { name: 'One-Pot-Pasta' }).click()
+
+  const entry = page.getByRole('dialog', { name: 'Rezepte' })
+  await entry.getByLabel('Art', { exact: true }).fill('Vegan')
+  await entry.getByRole('button', { name: '4 Sterne' }).click()
+  await entry.getByLabel('Link').fill('chefkoch.de/one-pot-pasta')
+  await entry.getByLabel('Datei hinzufügen').setInputFiles({ name: 'pasta.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') })
+  await expect(entry.getByRole('button', { name: 'pasta.pdf', exact: true })).toBeVisible()
+  await entry.getByLabel('Notiz').fill('Mehr Knoblauch')
+  await entry.getByRole('button', { name: 'Speichern' }).click()
+
+  await expect(row.getByText('Vegan')).toBeVisible()
+  await expect(row.getByRole('button', { name: '4 Sterne' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(row.getByRole('link', { name: 'chefkoch.de' })).toHaveAttribute('href', 'https://chefkoch.de/one-pot-pasta')
+  await expect(row.getByText('1 Datei')).toBeAttached()
+  await row.getByRole('checkbox', { name: 'Gekocht' }).click()
+
+  // A column of one's own, and everything is still there after a reload.
+  await page.getByRole('button', { name: 'Spalte hinzufügen' }).click()
+  const column = page.getByRole('dialog', { name: 'Spalte hinzufügen' })
+  await column.getByLabel('Name').fill('Portionen')
+  await column.getByLabel('Art').selectOption('number')
+  await column.getByRole('button', { name: 'Hinzufügen' }).click()
+  await expect(page.getByRole('columnheader', { name: 'Portionen' })).toBeVisible()
+
+  await page.reload()
+  await expect(row.getByRole('checkbox', { name: 'Gekocht' })).toBeChecked()
+  await expect(row.getByText('Vegan')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Vegan/ })).toBeVisible()
+})
+
+test('the day screen can be arranged, per way of working', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 17, 10, 0) })
+  await page.reload()
+  await page.getByRole('button', { name: 'Beispieldaten laden' }).click()
+  await expect(page.getByRole('region', { name: 'Eingang' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Tagesansicht anpassen' }).click()
+  const panel = page.getByRole('region', { name: 'Tagesansicht anpassen' })
+  await panel.getByRole('button', { name: 'Eingang ausblenden' }).click()
+  await panel.getByRole('button', { name: 'Bücher' }).click()
+  await panel.getByLabel('Kennzahlen').click()
+  await expect(panel.getByLabel('Kennzahlen')).not.toBeChecked()
+  await expect(panel.getByRole('button', { name: 'Aufgaben ausblenden' })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Fertig' }).click()
+
+  await expect(page.getByRole('region', { name: 'Eingang' })).toHaveCount(0)
+  await expect(page.getByText('Noch geplant')).toHaveCount(0)
+  const books = page.getByRole('region', { name: /^Bücher/ })
+  await expect(books.getByRole('button', { name: /Atomic Habits/ })).toBeVisible()
+  await books.getByLabel('Bücher: Neuer Eintrag').fill('Die 1%-Methode')
+  await books.getByLabel('Bücher: Neuer Eintrag').press('Enter')
+  await expect(books.getByRole('button', { name: /Die 1%-Methode/ })).toBeVisible()
+
+  // Timeboxing keeps its own arrangement; the list keeps the changed one after a reload.
+  await page.getByRole('button', { name: 'Timeboxing', exact: true }).click()
+  await expect(page.getByRole('region', { name: /^Bücher/ })).toHaveCount(0)
+  await expect(page.getByText('Noch geplant')).toBeVisible()
+  await page.getByRole('button', { name: 'Liste', exact: true }).click()
+  await expect(page.getByRole('region', { name: /^Bücher/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('region', { name: /^Bücher/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Eingang' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Tagesansicht anpassen' }).click()
+  await panel.getByRole('button', { name: 'Zurücksetzen' }).click()
+  await expect(page.getByRole('region', { name: 'Eingang' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Bücher/ })).toHaveCount(0)
 })
 
 test('example data fills the week and the review', async ({ page }) => {

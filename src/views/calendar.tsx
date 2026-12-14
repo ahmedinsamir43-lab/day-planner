@@ -71,8 +71,12 @@ export function CalendarView() {
           {t('legendPlanned')}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="hatched h-3 w-5 rounded-sm border-l-[3px] border-line-strong bg-surface-2" />
+          <span className="h-3 w-5 rounded-sm border-l-[3px] border-line-strong bg-surface-2" />
           {t('legendExternal')}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="hatch-done h-3 w-5 rounded-sm border-l-[3px] border-accent-ink" style={{ ['--hatch' as string]: 'var(--accent-ink)' }} />
+          {t('legendDone')}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-1.5 rounded-full bg-muted" />

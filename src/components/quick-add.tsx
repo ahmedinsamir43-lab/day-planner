@@ -21,7 +21,7 @@ export function QuickAdd({ plannedFor, projectId = null, showInsertToggle, place
     if (!parsed.title) return
     setText('')
     const project = projectById.get(parsed.projectId ?? projectId ?? '')
-    await repo.addTask({ title: parsed.title, plannedFor, projectId: project?.id ?? null, space: project?.space ?? defaultSpace, estimateMin: parsed.estimateMin, at: showInsertToggle ? settings.insertAt : 'bottom' })
+    await repo.addTask({ title: parsed.title, plannedFor, projectId: project?.id ?? null, space: project?.space ?? parsed.space ?? defaultSpace, estimateMin: parsed.estimateMin, at: showInsertToggle ? settings.insertAt : 'bottom' })
   }
 
   const toggle = (at: 'top' | 'bottom', label: string, Icon: typeof IconInsertTop) => (

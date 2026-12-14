@@ -120,9 +120,9 @@ dialog::backdrop {
   background: rgb(20 14 6 / 0.45);
 }
 
-/* Appointments from outside are hatched so they read as "not mine to move". */
-.hatched {
-  background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 10%, transparent) 5px 6px);
+/* Finished things are hatched in their own colour (set as --hatch): crossed out, yet still readable. */
+.hatch-done {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hatch, var(--muted)) 50%, transparent) 0 2px, transparent 2px 8px);
 }
 
 /* ----- the tick moment: the circle fills, the check draws itself, a ring lets go ----- */

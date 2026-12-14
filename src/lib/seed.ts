@@ -1,11 +1,13 @@
 import { addDays, atMinutes } from './dates'
-import { PROJECT_COLORS, type CalendarBlock, type ISODate, type Language, type Project, type Space, type Task, type TimeEntry } from './types'
+import { PROJECT_COLORS, type CalendarBlock, type Collection, type FieldType, type FieldValue, type ISODate, type Item, type Language, type Project, type Space, type Task, type TimeEntry } from './types'
 
 export interface DemoData {
   projects: Project[]
   tasks: Task[]
   timeEntries: TimeEntry[]
   blocks: CalendarBlock[]
+  collections: Collection[]
+  items: Item[]
 }
 
 type Text = [de: string, en: string]
@@ -103,5 +105,36 @@ export function demoData(today: ISODate, lang: Language): DemoData {
   task(['Analytics einrichten', 'Set up analytics'], null, web, 45)
   task(['Geschenk für Papa', 'Present for Dad'], null, null, null, { space: 'private' })
 
-  return { projects, tasks, timeEntries, blocks }
+  /* Two collections to show what they are for: recipes with a link, and a reading list. */
+  const collections: Collection[] = []
+  const items: Item[] = []
+  const collection = (key: string, name: Text, color: number, space: Space | null, fields: Array<[id: string, name: Text, type: FieldType]>) => {
+    collections.push({ id: `demo-c-${key}`, name: tx(name), color: PROJECT_COLORS[color], space, fields: fields.map(([id, n, type]) => ({ id: `demo-f-${id}`, name: tx(n), type })), view: 'table', sortIndex: collections.length + 1, createdAt: created + collections.length })
+    return `demo-c-${key}`
+  }
+  const item = (collectionId: string, title: Text, values: Record<string, FieldValue | Text>, extra: { note?: Text; link?: string } = {}) => {
+    const stored = Object.fromEntries(Object.entries(values).map(([k, v]) => [`demo-f-${k}`, Array.isArray(v) ? tx(v) : v]))
+    items.push({ id: `demo-i-${items.length}`, collectionId, title: tx(title), note: extra.note ? tx(extra.note) : '', link: extra.link ?? '', values: stored, sortIndex: items.length + 1, createdAt: created + items.length })
+  }
+  const recipes = collection('recipes', ['Rezepte', 'Recipes'], 0, 'private', [
+    ['kind', ['Art', 'Kind'], 'select'],
+    ['time', ['Dauer (Min.)', 'Time (min)'], 'number'],
+    ['cooked', ['Gekocht', 'Cooked'], 'checkbox'],
+    ['rating', ['Bewertung', 'Rating'], 'rating'],
+  ])
+  item(recipes, ['One-Pot-Pasta mit Tomaten', 'One-pot pasta with tomatoes'], { kind: ['Vegetarisch', 'Vegetarian'], time: 30, cooked: true, rating: 4 }, { note: ['Mit etwas mehr Knoblauch noch besser.', 'Even better with a little more garlic.'] })
+  item(recipes, ['Linsen-Dal mit Spinat', 'Lentil dal with spinach'], { kind: ['Vegan', 'Vegan'], time: 45, cooked: true, rating: 5 })
+  item(recipes, ['Kürbis-Lasagne', 'Pumpkin lasagne'], { kind: ['Vegetarisch', 'Vegetarian'], time: 90 }, { link: 'https://example.com/kuerbis-lasagne' })
+  item(recipes, ['Dinkel-Körner-Brot', 'Spelt seed bread'], { kind: ['Backen', 'Baking'] })
+  const books = collection('books', ['Bücher', 'Books'], 5, null, [
+    ['status', ['Status', 'Status'], 'select'],
+    ['author', ['Autor', 'Author'], 'text'],
+    ['genre', ['Genre', 'Genre'], 'select'],
+    ['brating', ['Bewertung', 'Rating'], 'rating'],
+  ])
+  item(books, ['Atomic Habits', 'Atomic Habits'], { status: ['Lese ich', 'Reading'], author: 'James Clear', genre: ['Sachbuch', 'Non-fiction'] })
+  item(books, ['Das Café am Rande der Welt', 'The Why Café'], { status: ['Gelesen', 'Read'], author: 'John Strelecky', genre: ['Ratgeber', 'Self-help'], brating: 4 })
+  item(books, ['Deep Work', 'Deep Work'], { status: ['Als Nächstes', 'Up next'], author: 'Cal Newport', genre: ['Sachbuch', 'Non-fiction'] })
+
+  return { projects, tasks, timeEntries, blocks, collections, items }
 }

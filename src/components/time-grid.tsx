@@ -34,7 +34,7 @@ function DropColumn({ day, children, className }: { day: ISODate; children: Reac
 }
 
 /** The hour grid of one or more days: planned blocks in project colour, appointments from
-    outside hatched, tracked time as a narrow strip, and a line for the current time.
+    outside in neutral grey, finished tasks hatched, tracked time as a narrow strip, and a line for the current time.
     Blocks are drawn, moved and resized with the mouse; every change is also possible in the dialog. */
 export function TimeGrid({ days, hourHeight = 48, header, droppable, className }: { days: ISODate[]; hourHeight?: number; header?: boolean; droppable?: boolean; className?: string }) {
   const t = useTranslations('block')
@@ -165,7 +165,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
               data-block-id={b.id}
               role="button"
               tabIndex={0}
-              aria-label={`${task?.title ?? b.title}, ${fmtTime(startMin)}–${fmtTime(endMin)}${external ? `, ${t('external')}` : ''}`}
+              aria-label={`${task?.title ?? b.title}, ${fmtTime(startMin)}–${fmtTime(endMin)}${external ? `, ${t('external')}` : ''}${done ? `, ${t('done')}` : ''}`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
@@ -173,17 +173,18 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
                   setEditing({ block: b })
                 }
               }}
-              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', external && 'hatched', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop', done && 'opacity-60')}
+              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', done && 'hatch-done', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
               style={{
                 top: px(startMin) + 1,
                 height,
                 left: `calc(10px + ${col / n} * (100% - 14px))`,
                 width: `calc((100% - 14px) / ${n} - 2px)`,
                 borderColor: color,
-                background: external ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} 24%, var(--surface))`,
+                backgroundColor: external ? 'color-mix(in srgb, var(--muted) 16%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 14 : 24}%, var(--surface))`,
+                ['--hatch' as string]: color,
               }}
             >
-              <div className={cx('truncate font-medium', done && 'line-through')}>{task?.title ?? b.title}</div>
+              <div className="truncate font-medium">{task?.title ?? b.title}</div>
               {height > 30 && (
                 <div className="tnum mt-0.5 text-muted">
                   {fmtTime(startMin)} · {fmtMinutes(endMin - startMin)}

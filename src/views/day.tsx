@@ -6,17 +6,19 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
 import { useAppUI } from '@/components/app-ui'
 import { BlockDialog } from '@/components/block-dialog'
-import { IconFilter, IconLeft, IconPlus, IconRight } from '@/components/icons'
+import { CollectionWidget } from '@/components/collection-widget'
+import { IconClose, IconDown, IconFilter, IconLayout, IconLeft, IconPlus, IconRight, IconSwap, IconUp, IconUpload } from '@/components/icons'
 import { QuickAdd } from '@/components/quick-add'
 import { SortableTaskCard, TaskCard } from '@/components/task-card'
 import { TimeGrid } from '@/components/time-grid'
 import { Button, cx, Dot, IconButton, MenuItem, Popover, Segmented } from '@/components/ui'
+import { addWidget, cleanLayout, collectionOf, hiddenWidgets, removeWidget, REQUIRED, shiftWidget, switchColumn, type Column } from '@/lib/dashboard'
 import { useData, useNow } from '@/lib/data'
 import { addDays, atMinutes, dayMonthLong, dayOfMonth, fmtHours, fmtMinutes, fmtTime, minutesOfDay, rangeDays, startOfWeek, weekdayLong, weekdayShort } from '@/lib/dates'
 import { autoPlan, BACKLOG, blocksOfDay, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { demoData } from '@/lib/seed'
-import type { CalendarBlock, ISODate, Task } from '@/lib/types'
+import { DEFAULT_DASHBOARD, type CalendarBlock, type DayLayout, type ISODate, type Task } from '@/lib/types'
 
 /** 'all', 'none' (tasks without a project) or a project id. */
 type Filter = string
@@ -101,19 +103,21 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
           {items.map(({ item, startMin, endMin }) => {
             const task = item.taskId ? allTasks.find((x) => x.id === item.taskId) : undefined
             const external = item.type === 'external'
+            const done = task?.status === 'done'
             const color = external ? 'var(--line-strong)' : ((task?.projectId ? projectById.get(task.projectId)?.color : undefined) ?? 'var(--muted)')
             return (
               <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => setEditing(item)}
-                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', external && 'hatched', task?.status === 'done' && 'opacity-60')}
-                  style={{ borderColor: color, background: external ? 'color-mix(in srgb, var(--muted) 12%, var(--surface))' : `color-mix(in srgb, ${color} 20%, var(--surface))` }}
+                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', done && 'hatch-done')}
+                  style={{ borderColor: color, backgroundColor: external ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
                 >
                   <span className="tnum shrink-0 text-xs text-muted">
                     {fmtTime(startMin)}–{fmtTime(endMin)}
                   </span>
-                  <span className={cx('min-w-0 flex-1 truncate font-medium', task?.status === 'done' && 'line-through')}>{task?.title ?? item.title}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{task?.title ?? item.title}</span>
+                  {done && <span className="sr-only">{b('done')}</span>}
                   {item.source === 'google' && <span className="shrink-0 text-xs text-muted">Google</span>}
                   {external && item.source !== 'google' && <span className="sr-only">{b('external')}</span>}
                 </button>
@@ -127,21 +131,111 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
   )
 }
 
+/** The panel that arranges the day screen: which parts are shown, in which column and order. */
+function Customize({ layout, hidden, name, onChange, onReset, onDone }: { layout: DayLayout; hidden: string[]; name: (widget: string) => string; onChange: (next: DayLayout) => void; onReset: () => void; onDone: () => void }) {
+  const t = useTranslations('day')
+  const tool = 'inline-grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
+  const column = (key: Column) => (
+    <div className="min-w-0">
+      <h3 className="mb-1.5 text-sm font-medium text-muted">{t(key === 'main' ? 'layoutMain' : 'layoutSide')}</h3>
+      <ul className="space-y-1.5" aria-label={t(key === 'main' ? 'layoutMain' : 'layoutSide')}>
+        {layout[key].map((w, i) => (
+          <li key={w} className="flex items-center gap-1 rounded-lg border border-line bg-bg px-2.5 py-1">
+            <span className="min-w-0 flex-1 truncate text-sm">{name(w)}</span>
+            <button type="button" className={tool} disabled={i === 0} onClick={() => onChange(shiftWidget(layout, w, -1))} aria-label={t('layoutUp', { name: name(w) })} title={t('layoutUp', { name: name(w) })}>
+              <IconUp size={15} />
+            </button>
+            <button type="button" className={tool} disabled={i === layout[key].length - 1} onClick={() => onChange(shiftWidget(layout, w, 1))} aria-label={t('layoutDown', { name: name(w) })} title={t('layoutDown', { name: name(w) })}>
+              <IconDown size={15} />
+            </button>
+            <button type="button" className={tool} onClick={() => onChange(switchColumn(layout, w))} aria-label={t('layoutSwitch', { name: name(w) })} title={t('layoutSwitch', { name: name(w) })}>
+              <IconSwap size={15} />
+            </button>
+            <button type="button" className={tool} disabled={w === REQUIRED} onClick={() => onChange(removeWidget(layout, w))} aria-label={t('layoutHide', { name: name(w) })} title={w === REQUIRED ? t('layoutRequired') : t('layoutHide', { name: name(w) })}>
+              <IconClose size={15} />
+            </button>
+          </li>
+        ))}
+        {layout[key].length === 0 && <li className="rounded-lg border border-dashed border-line px-2.5 py-2 text-sm text-muted">{t('layoutEmpty')}</li>}
+      </ul>
+    </div>
+  )
+  const toggle = (key: 'strip' | 'stats', label: string) => (
+    <label className="inline-flex items-center gap-2 text-sm">
+      <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={layout[key]} onChange={(e) => onChange({ ...layout, [key]: e.target.checked })} />
+      {label}
+    </label>
+  )
+  return (
+    <section aria-labelledby="customize-title" className="rise mb-8 rounded-2xl border border-line-strong bg-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="customize-title" className="text-lg font-semibold">
+            {t('layoutTitle')}
+          </h2>
+          <p className="mt-0.5 max-w-xl text-sm text-muted">{t('layoutIntro')}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant="ghost" onClick={onReset}>
+            {t('layoutReset')}
+          </Button>
+          <Button size="sm" variant="primary" onClick={onDone}>
+            {t('layoutDone')}
+          </Button>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        {column('main')}
+        {column('side')}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-4">
+        {toggle('strip', t('layoutStrip'))}
+        {toggle('stats', t('layoutStats'))}
+        {hidden.length > 0 && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-sm text-muted">{t('layoutAdd')}</span>
+            {hidden.map((w) => (
+              <button key={w} type="button" onClick={() => onChange(addWidget(layout, w))} className="inline-flex h-8 max-w-56 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm hover:bg-surface-2">
+                <IconPlus size={14} className="shrink-0" />
+                <span className="truncate">{name(w)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /** One day: what is to do, in order. Worked off as a list, or boxed into times on the timeline. */
 export function DayView() {
   const t = useTranslations('day')
   const c = useTranslations('common')
   const locale = useLocale()
-  const { today, tasks, entries, blocks, projects, projectById, settings, allTasks, allProjects, allBlocks, locale: language } = useData()
+  const { today, tasks, entries, blocks, projects, projectById, settings, allTasks, allProjects, allBlocks, collections, allCollections, locale: language } = useData()
   const ui = useAppUI()
   const now = useNow()
   const [picked, setPicked] = useState<ISODate | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [dragId, setDragId] = useState<string | null>(null)
   const [adding, setAdding] = useState<{ start: number; end: number } | null>(null)
+  const [customizing, setCustomizing] = useState(false)
   const day = picked ?? today
   const pick = (d: ISODate) => setPicked(d === today ? null : d)
-  const timebox = settings.dayMode === 'timebox'
+  const mode = settings.dayMode
+  // Stored with every collection in mind, so hiding a space does not make the layout forget its widgets.
+  // While arranging, the screen follows the clicks at once instead of waiting for the database to answer.
+  const [arranged, setArranged] = useState<{ mode: typeof mode; layout: DayLayout } | null>(null)
+  const layout = cleanLayout(arranged?.mode === mode ? arranged.layout : settings.dashboard?.[mode], mode, allCollections.map((x) => x.id))
+  const collectionById = new Map(collections.map((x) => [x.id, x]))
+  const onScreen = (w: string) => collectionOf(w) === null || collectionById.has(collectionOf(w) as string)
+  const main = layout.main.filter(onScreen)
+  const side = layout.side.filter(onScreen)
+  const setLayout = (next: DayLayout) => {
+    setArranged({ mode, layout: next })
+    void repo.updateSettings({ dashboard: { ...DEFAULT_DASHBOARD, ...settings.dashboard, [mode]: next } })
+  }
+  const widgetName = (w: string) => (w === 'tasks' ? t('listTitle') : w === 'timeline' ? t('timeline') : w === 'agenda' ? t('agenda') : w === 'inbox' ? t('inbox') : (allCollections.find((x) => x.id === collectionOf(w))?.name ?? w))
 
   const match = (task: Task) => filter === 'all' || (filter === 'none' ? task.projectId === null : task.projectId === filter)
   const allOpen = openTasksOf(tasks, day)
@@ -222,6 +316,135 @@ export function DayView() {
     }
   }
 
+  // The parts of the screen. Which of them are shown, and where, is the user's choice.
+  const widget = (w: string, alone: boolean) => {
+    if (w === 'tasks') {
+      return (
+        <section aria-labelledby="list-title" className="min-w-0">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="list-title" className="text-lg font-semibold">
+              {t('listTitle')}
+            </h2>
+            <Popover
+              trigger={(p) => (
+                <button type="button" {...p} className={cx('inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm', filter === 'all' ? 'border-line text-muted hover:text-ink' : 'border-accent-ink text-ink')}>
+                  <IconFilter size={15} />
+                  {filter === 'all' ? t('filter') : filter === 'none' ? c('noProject') : filterProject?.title}
+                </button>
+              )}
+            >
+              {(close) => {
+                const choose = (f: Filter) => () => {
+                  setFilter(f)
+                  close()
+                }
+                return (
+                  <>
+                    <MenuItem onClick={choose('all')} active={filter === 'all'}>
+                      {c('all')}
+                    </MenuItem>
+                    {activeProjects.map((p) => (
+                      <MenuItem key={p.id} onClick={choose(p.id)} active={filter === p.id}>
+                        <Dot color={p.color} />
+                        <span className="truncate">{p.title}</span>
+                      </MenuItem>
+                    ))}
+                    <MenuItem onClick={choose('none')} active={filter === 'none'}>
+                      <Dot />
+                      {c('noProject')}
+                    </MenuItem>
+                  </>
+                )
+              }}
+            </Popover>
+          </div>
+
+          <QuickAdd plannedFor={day} projectId={filterProject ? filterProject.id : null} showInsertToggle primary />
+          <p className="mt-1.5 mb-4 text-xs text-muted">{t('addTip')}</p>
+
+          <DropList id={day} className="min-h-16">
+            <SortableContext items={open.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+              <ul className="space-y-2" aria-label={t('listTitle')}>
+                {open.map((task) => (
+                  <SortableTaskCard key={task.id} listKey={day} {...card(task)} />
+                ))}
+              </ul>
+            </SortableContext>
+            {open.length === 0 && done.length === 0 && (
+              <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
+                <p className="font-medium">{filter === 'all' ? t('emptyTitle') : t('emptyFiltered')}</p>
+                {filter === 'all' && <p className="mt-1 text-sm text-muted">{t('emptyText')}</p>}
+                {allTasks.length === 0 && allProjects.length === 0 && (
+                  <Button size="sm" className="mt-4" onClick={() => void repo.loadDemo(demoData(today, language))}>
+                    {t('loadDemo')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </DropList>
+
+          {done.length > 0 && (
+            <>
+              <h3 className="mt-8 mb-2 text-sm font-medium text-muted">{t('done', { count: done.length })}</h3>
+              <ul className="space-y-2">
+                {done.map((task) => (
+                  <TaskCard key={task.id} {...card(task)} />
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )
+    }
+    if (w === 'timeline') {
+      return (
+        <section aria-labelledby="timeline-title" className={cx('min-w-0', alone && 'lg:sticky lg:top-6')}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 id="timeline-title" className="text-lg font-semibold">
+                {t('timeline')}
+              </h2>
+              <p className="text-xs text-muted">{t('timelineHint')}</p>
+            </div>
+            <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={planDay} disabled={unboxed.length === 0} title={t('planDayHint')}>
+              {t('planDay')}
+            </Button>
+          </div>
+          <TimeGrid days={[day]} hourHeight={HOUR} droppable className={cx('h-[34rem] overflow-hidden rounded-2xl border border-line bg-surface', alone && 'lg:h-[calc(100vh-8rem)] lg:min-h-80')} />
+        </section>
+      )
+    }
+    if (w === 'agenda') return <Agenda day={day} onAdd={addBlock} />
+    if (w === 'inbox') {
+      return (
+        <section aria-labelledby="inbox-title" className="rounded-2xl border border-line bg-surface p-4">
+          <h2 id="inbox-title" className="flex items-baseline gap-2 font-semibold">
+            {t('inbox')}
+            <span className="tnum text-sm font-normal text-muted">{inbox.length > 0 ? inbox.length : ''}</span>
+          </h2>
+          <p className="mt-0.5 mb-3 text-xs text-muted">{t('inboxHint')}</p>
+          <DropList id={BACKLOG} className="min-h-10">
+            <SortableContext items={inbox.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+              <ul className="space-y-2" aria-label={t('inbox')}>
+                {inbox.map((task) => (
+                  <SortableTaskCard key={task.id} listKey={BACKLOG} compact {...card(task)} />
+                ))}
+              </ul>
+            </SortableContext>
+          </DropList>
+          <div className="mt-2">
+            <QuickAdd plannedFor={null} compact placeholder={t('inboxAdd')} />
+          </div>
+        </section>
+      )
+    }
+    const collection = collectionById.get(collectionOf(w) ?? '')
+    return collection ? <CollectionWidget collection={collection} /> : null
+  }
+  const columnOf = (ids: string[], sideColumn: boolean) => ids.map((w) => <div key={w} className="min-w-0">{widget(w, sideColumn && ids.length === 1)}</div>)
+  // With one of the columns empty, everything stands in a single one.
+  const twoColumns = main.length > 0 && side.length > 0
+
   return (
     <div>
       <header className="mb-7">
@@ -242,7 +465,13 @@ export function DayView() {
             <IconButton label={t('nextDay')} onClick={() => pick(addDays(day, 1))}>
               <IconRight />
             </IconButton>
-            <span className="ml-2">
+            <IconButton label={t('import')} onClick={ui.openImport} className="ml-2 border border-line-strong">
+              <IconUpload size={17} />
+            </IconButton>
+            <IconButton label={t('customize')} onClick={() => setCustomizing((v) => !v)} aria-pressed={customizing} className={cx('border border-line-strong', customizing && 'bg-surface-2 text-ink')}>
+              <IconLayout size={17} />
+            </IconButton>
+            <span>
               <Segmented<'list' | 'timebox'>
                 label={t('mode')}
                 value={settings.dayMode}
@@ -255,8 +484,10 @@ export function DayView() {
             </span>
           </div>
         </div>
+        {(layout.strip || layout.stats) && (
         <div className="mt-6 grid items-center gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <WeekStrip day={day} onPick={pick} />
+          {layout.strip && <WeekStrip day={day} onPick={pick} />}
+          {layout.stats && (
           <dl className="flex gap-7 text-sm">
             <div>
               <dt className="text-muted">{t('statDone')}</dt>
@@ -277,128 +508,29 @@ export function DayView() {
               <dd className="tnum text-2xl font-semibold tracking-tight">{plannedMin > 0 ? fmtMinutes(plannedMin) : '–'}</dd>
             </div>
           </dl>
-        </div>
-      </header>
-
-      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
-        <div className={cx('grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8', timebox ? 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
-          <section aria-labelledby="list-title" className="min-w-0">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="list-title" className="text-lg font-semibold">
-                {t('listTitle')}
-              </h2>
-              <Popover
-                trigger={(p) => (
-                  <button type="button" {...p} className={cx('inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm', filter === 'all' ? 'border-line text-muted hover:text-ink' : 'border-accent-ink text-ink')}>
-                    <IconFilter size={15} />
-                    {filter === 'all' ? t('filter') : filter === 'none' ? c('noProject') : filterProject?.title}
-                  </button>
-                )}
-              >
-                {(close) => {
-                  const choose = (f: Filter) => () => {
-                    setFilter(f)
-                    close()
-                  }
-                  return (
-                    <>
-                      <MenuItem onClick={choose('all')} active={filter === 'all'}>
-                        {c('all')}
-                      </MenuItem>
-                      {activeProjects.map((p) => (
-                        <MenuItem key={p.id} onClick={choose(p.id)} active={filter === p.id}>
-                          <Dot color={p.color} />
-                          <span className="truncate">{p.title}</span>
-                        </MenuItem>
-                      ))}
-                      <MenuItem onClick={choose('none')} active={filter === 'none'}>
-                        <Dot />
-                        {c('noProject')}
-                      </MenuItem>
-                    </>
-                  )
-                }}
-              </Popover>
-            </div>
-
-            <QuickAdd plannedFor={day} projectId={filterProject ? filterProject.id : null} showInsertToggle primary />
-            <p className="mt-1.5 mb-4 text-xs text-muted">{t('addTip')}</p>
-
-            <DropList id={day} className="min-h-16">
-              <SortableContext items={open.map((x) => x.id)} strategy={verticalListSortingStrategy}>
-                <ul className="space-y-2" aria-label={t('listTitle')}>
-                  {open.map((task) => (
-                    <SortableTaskCard key={task.id} listKey={day} {...card(task)} />
-                  ))}
-                </ul>
-              </SortableContext>
-              {open.length === 0 && done.length === 0 && (
-                <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
-                  <p className="font-medium">{filter === 'all' ? t('emptyTitle') : t('emptyFiltered')}</p>
-                  {filter === 'all' && <p className="mt-1 text-sm text-muted">{t('emptyText')}</p>}
-                  {allTasks.length === 0 && allProjects.length === 0 && (
-                    <Button size="sm" className="mt-4" onClick={() => void repo.loadDemo(demoData(today, language))}>
-                      {t('loadDemo')}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </DropList>
-
-            {done.length > 0 && (
-              <>
-                <h3 className="mt-8 mb-2 text-sm font-medium text-muted">{t('done', { count: done.length })}</h3>
-                <ul className="space-y-2">
-                  {done.map((task) => (
-                    <TaskCard key={task.id} {...card(task)} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-
-          {timebox ? (
-            <aside aria-labelledby="timeline-title" className="min-w-0">
-              <div className="lg:sticky lg:top-6">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 id="timeline-title" className="text-lg font-semibold">
-                      {t('timeline')}
-                    </h2>
-                    <p className="text-xs text-muted">{t('timelineHint')}</p>
-                  </div>
-                  <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={planDay} disabled={unboxed.length === 0} title={t('planDayHint')}>
-                    {t('planDay')}
-                  </Button>
-                </div>
-                <TimeGrid days={[day]} hourHeight={HOUR} droppable className="h-[34rem] overflow-hidden rounded-2xl border border-line bg-surface lg:h-[calc(100vh-8rem)] lg:min-h-80" />
-              </div>
-            </aside>
-          ) : (
-            <aside className="min-w-0 space-y-5">
-              <Agenda day={day} onAdd={addBlock} />
-              <section aria-labelledby="inbox-title" className="rounded-2xl border border-line bg-surface p-4">
-                <h2 id="inbox-title" className="flex items-baseline gap-2 font-semibold">
-                  {t('inbox')}
-                  <span className="tnum text-sm font-normal text-muted">{inbox.length > 0 ? inbox.length : ''}</span>
-                </h2>
-                <p className="mt-0.5 mb-3 text-xs text-muted">{t('inboxHint')}</p>
-                <DropList id={BACKLOG} className="min-h-10">
-                  <SortableContext items={inbox.map((x) => x.id)} strategy={verticalListSortingStrategy}>
-                    <ul className="space-y-2" aria-label={t('inbox')}>
-                      {inbox.map((task) => (
-                        <SortableTaskCard key={task.id} listKey={BACKLOG} compact {...card(task)} />
-                      ))}
-                    </ul>
-                  </SortableContext>
-                </DropList>
-                <div className="mt-2">
-                  <QuickAdd plannedFor={null} compact placeholder={t('inboxAdd')} />
-                </div>
-              </section>
-            </aside>
           )}
         </div>
+        )}
+      </header>
+
+      {customizing && (
+        <Customize
+          layout={layout} hidden={hiddenWidgets(layout, collections.map((x) => x.id))} name={widgetName} onChange={setLayout} onReset={() => setLayout(DEFAULT_DASHBOARD[mode])} onDone={() => {
+            setCustomizing(false)
+            setArranged(null)
+          }}
+        />
+      )}
+
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
+        {twoColumns ? (
+          <div className={cx('grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8', side.includes('timeline') || side.includes('tasks') ? 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
+            <div className="min-w-0 space-y-8">{columnOf(main, false)}</div>
+            <aside className="min-w-0 space-y-5">{columnOf(side, true)}</aside>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-3xl space-y-8">{columnOf([...main, ...side], false)}</div>
+        )}
         <DragOverlay>{dragTask && <ul><TaskCard {...card(dragTask)} compact={dragTask.plannedFor === null} overlay /></ul>}</DragOverlay>
       </DndContext>
       {adding && <BlockDialog draft={adding} onClose={() => setAdding(null)} />}

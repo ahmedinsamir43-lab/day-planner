@@ -7,8 +7,11 @@ Ein Tagesplaner für den Browser: Aufgaben sammeln, auf Tage verteilen und der R
 ## Was die App kann
 
 - **Tagesansicht mit zwei Arbeitsweisen.** *Liste*: Aufgaben in fester Reihenfolge, daneben Termine und der Eingang. *Timeboxing*: Aufgaben auf den Zeitplan ziehen oder mit „Tag einplanen“ automatisch auf die freien Zeiten verteilen. Umschalten per Schalter oder mit `T`.
-- **Arbeit und Privat.** Ein Schalter blendet jeweils einen Bereich aus oder zeigt beide. Private Termine blockieren ihre Zeit auch dann, wenn gerade nur Arbeit zu sehen ist.
-- **Screenshot wird Aufgabe.** Ein Bild irgendwo in der App einfügen (`Strg/⌘+V`) oder hineinziehen: Der Text wird auf dem Gerät gelesen, daraus entstehen Vorschläge für Titel, Tag und Uhrzeit. Das Bild hängt danach an der Aufgabe.
+- **Arbeit und Privat, einzeln ausblendbar.** Zwei Schalter in der Seitenleiste: jeder Bereich lässt sich für sich aus- und einblenden. Ausgeblendete Termine blockieren ihre Zeit trotzdem. In der Schnelleingabe legt `@privat` oder `@arbeit` den Bereich fest.
+- **Übertragen aus Outlook & Co.** Einen Screenshot, kopierten Text oder eine `.ics`-Datei irgendwo einfügen (`Strg/⌘+V`), hineinziehen oder über „Übertragen“ wählen: Daraus werden mehrere Einträge mit Tag, Beginn und Ende, die sich prüfen, ändern und in einem Zug als Termine oder Aufgaben übernehmen lassen. Kalenderdateien werden exakt gelesen, tägliche und wöchentliche Serien für die nächsten acht Wochen aufgefächert. Was schon im Kalender steht, wird erkannt und abgewählt.
+- **Rubriken.** Eigene Listen für Rezepte, Bücher, Filme oder was auch immer, mit eigenen Spalten (Text, Auswahl, Häkchen, Sterne, Zahl, Datum), als Tabelle oder Karten. Jeder Eintrag kann einen Link, Dateien (PDF, Bilder) und eine Notiz tragen und lässt sich mit einem Klick für heute einplanen.
+- **Anpassbare Tagesansicht.** Über „Tagesansicht anpassen“ legst du fest, welche Bausteine der Tag zeigt (Aufgaben, Termine, Eingang, Zeitplan, einzelne Rubriken), in welcher Spalte und Reihenfolge. Liste und Timeboxing merken sich je eine eigene Anordnung.
+- **Erledigtes bleibt sichtbar.** Erledigte Aufgaben und ihre Zeitblöcke werden in ihrer Farbe schraffiert statt ausgeblendet.
 - **Google Kalender.** Termine des Hauptkalenders werden als Termine in den Zeitplan geholt (nur lesend).
 - **Wochenplan, Kalender, Fokus, Rückblick.** Aufgaben auf sieben Tage verteilen, Blöcke im Wochenraster aufziehen und verschieben, eine Aufgabe im Vollbild bearbeiten, am Ende der Woche sehen, was erledigt ist und wohin die Zeit ging.
 - **Zeiterfassung.** Ein Timer pro Aufgabe, immer nur einer gleichzeitig. Er übersteht ein Neuladen; Abhaken stoppt ihn.
@@ -20,9 +23,13 @@ Ein Tagesplaner für den Browser: Aufgaben sammeln, auf Tage verteilen und der R
 | --- | --- |
 | ![Tagesansicht als Liste](docs/screenshots/day-list.png) | ![Wochenrückblick](docs/screenshots/review.png) |
 
-| Screenshot wird Aufgabe | Kalender |
+| Übertragen | Kalender |
 | --- | --- |
-| ![Aufgabe aus Screenshot](docs/screenshots/screenshot-to-task.png) | ![Wochenkalender](docs/screenshots/calendar.png) |
+| ![Termine aus einem Screenshot übertragen](docs/screenshots/import.png) | ![Wochenkalender](docs/screenshots/calendar.png) |
+
+| Rubrik | Tagesansicht anpassen |
+| --- | --- |
+| ![Rubrik Rezepte als Tabelle](docs/screenshots/collection.png) | ![Tagesansicht anpassen](docs/screenshots/customize.png) |
 
 ![Landingpage](docs/screenshots/landing.png)
 
@@ -74,7 +81,7 @@ Stand der Prüfung: Die Umwandlung der Termine und der Abgleich sind durch Tests
 - Alles liegt in der IndexedDB des Browsers. Es gibt keinen Server und kein Konto.
 - Die Texterkennung für Screenshots (tesseract.js mit deutschen und englischen Sprachdaten) wird von der App selbst ausgeliefert und läuft auf dem Gerät. Bilder verlassen es nicht.
 - Die einzige Verbindung nach außen ist die zu Google, und nur, wenn die Kalender-Synchronisierung eingerichtet ist.
-- **Einstellungen → Deine Daten**: Sicherung als JSON-Datei herunterladen und wieder einspielen. Angehängte Bilder sind in der Sicherung nicht enthalten.
+- **Einstellungen → Deine Daten**: Sicherung als JSON-Datei herunterladen und wieder einspielen. Angehängte Bilder und Dateien sind in der Sicherung nicht enthalten.
 - Wer die Browserdaten löscht, löscht auch die Daten der App. Geräte gleichen sich nicht untereinander ab.
 
 ## Aufbau
@@ -83,7 +90,8 @@ Stand der Prüfung: Die Umwandlung der Termine und der Abgleich sind durch Tests
 - **Dexie / IndexedDB** ist die einzige Datenquelle. `src/lib/data.tsx` hält alles live im Speicher, die Ansichten leiten daraus mit reinen Funktionen ab.
 - **`src/lib/logic.ts`**: Regeln ohne Seiteneffekte (Sortierung, Übertrag offener Aufgaben, Schnelleingabe, Zeitauswertung, automatisches Einplanen, Rückblick).
 - **`src/lib/repo.ts`**: jeder Schreibzugriff, damit tabellenübergreifende Regeln überall gelten (ein Timer gleichzeitig, Abhaken stoppt den Timer).
-- **`src/lib/google.ts`**, **`src/lib/capture.ts`**, **`src/lib/ocr.ts`**: Kalenderabgleich, Vorschläge aus erkanntem Text, Texterkennung.
+- **`src/lib/google.ts`**, **`src/lib/capture.ts`**, **`src/lib/ics.ts`**, **`src/lib/ocr.ts`**: Kalenderabgleich, Einträge aus Text, Kalenderdateien, Texterkennung.
+- **`src/lib/collections.ts`**, **`src/lib/dashboard.ts`**: Regeln für Rubriken (Vorlagen, Werte, sichere Links) und für die Anordnung der Tagesansicht.
 - **`src/views/`**: eine Datei pro Ansicht. **`src/components/`**: Seitenleiste, Aufgabenkarte, Zeitraster, Dialoge.
 - **`src/messages/`**: alle Texte auf Deutsch und Englisch. Ein Test prüft, dass beide Sprachen dieselben Schlüssel haben und kein verwendeter Schlüssel fehlt.
 - **`scripts/copy-ocr.mjs`** kopiert die Texterkennung nach `public/ocr`, **`scripts/build-sw.mjs`** erzeugt nach dem Build den Service Worker.
@@ -99,4 +107,6 @@ Offene Aufgaben vergangener Tage wandern beim Öffnen der App nach oben auf die 
 - Kein Abgleich zwischen Geräten; der Umzug geht über die Sicherungsdatei.
 - Google Kalender nur lesend und nur der Hauptkalender.
 - Eine eigene Handy-App gibt es noch nicht. Bis dahin lässt sich die App auf dem Handy über „Zum Startbildschirm hinzufügen“ installieren. Weil der Build aus reinen Dateien besteht, kann er später in eine App-Hülle (zum Beispiel Capacitor oder Tauri) gepackt werden.
-- Die Texterkennung liest gedruckten Text gut, Handschrift und sehr kleine Schrift nicht verlässlich.
+- Die Texterkennung liest gedruckten Text gut, Handschrift und sehr kleine Schrift nicht verlässlich. Bei Kalender-Screenshots braucht sie Ansichten, in denen die Uhrzeiten bei den Terminen stehen (Liste, Agenda); ein reines Raster mit Zeitachse am Rand lässt sich so nicht zuordnen. Dafür ist die `.ics`-Datei der sichere Weg.
+- Kalenderdateien: Monatliche und jährliche Serien werden nur mit ihrem ersten Termin übernommen; Zeitzonen-Angaben (`TZID`) gelten als Ortszeit.
+- Dateien an Rubrik-Einträgen sind auf 25 MB begrenzt und liegen wie alles andere nur im Browser.

@@ -67,12 +67,19 @@ export function rolloverPatches(tasks: Task[], today: ISODate): TaskPatch[] {
   return patches
 }
 
-/** Reads a trailing duration ("45m", "1,5h", "90 min") and "#project" out of a quick-add line. */
-export function parseQuickAdd(text: string, projects: Project[]): { title: string; estimateMin: number | null; projectId: string | null } {
+/** Reads a trailing duration ("45m", "1,5h", "90 min"), "#project" and "@privat" / "@arbeit" out of a quick-add line. */
+export function parseQuickAdd(text: string, projects: Project[]): { title: string; estimateMin: number | null; projectId: string | null; space: Space | null } {
   let rest = text.trim()
   let estimateMin: number | null = null
   let projectId: string | null = null
-  for (let i = 0; i < 2; i++) {
+  let space: Space | null = null
+  for (let i = 0; i < 3; i++) {
+    const at = /(?:^|\s)@(privat|private|arbeit|work)$/i.exec(rest)
+    if (at && space === null) {
+      space = at[1].toLowerCase().startsWith('p') ? 'private' : 'work'
+      rest = rest.slice(0, at.index).trim()
+      continue
+    }
     const dur = /(?:^|\s)(\d+(?:[.,]\d+)?)\s?(h|std|m|min)$/i.exec(rest)
     if (dur && estimateMin === null) {
       const n = Number(dur[1].replace(',', '.'))
@@ -93,7 +100,7 @@ export function parseQuickAdd(text: string, projects: Project[]): { title: strin
     }
     break
   }
-  return { title: rest, estimateMin, projectId }
+  return { title: rest, estimateMin, projectId, space }
 }
 
 /** The one task the focus screen shows: the task with the running timer, else the task the

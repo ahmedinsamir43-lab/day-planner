@@ -3,16 +3,17 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useData, useNow } from '@/lib/data'
 import { fmtClock } from '@/lib/dates'
 import { pickFocusTask, runningEntry, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { Space } from '@/lib/types'
 import { AppUIContext, type AppUI } from './app-ui'
-import { CaptureDialog } from './capture-dialog'
+import { CaptureDialog, sourceOfFiles, type ImportSource } from './capture-dialog'
+import { CollectionDialog } from './collection-dialog'
 import { CommandPalette } from './command-palette'
-import { IconImage, IconKeyboard, IconPause, IconPlus, IconSearch, IconSettings, Wordmark } from './icons'
+import { IconEye, IconEyeOff, IconKeyboard, IconPause, IconPlus, IconSearch, IconSettings, IconUpload, Wordmark } from './icons'
 import { Kbd, ModKey } from './kbd'
 import { NAV } from './nav'
 import { ProjectDialog } from './project-dialog'
@@ -23,24 +24,36 @@ import { cx, Dot, IconButton } from './ui'
 
 const norm = (p: string) => (p.endsWith('/') ? p : p + '/')
 const focusQuickAdd = () => document.querySelector<HTMLInputElement>('[data-quick-add]')?.focus()
-const imageOf = (files: FileList | undefined | null): File | undefined => [...(files ?? [])].find((f) => f.type.startsWith('image/'))
 
-/** Work, private, or both: decides what every screen shows and where new things go. */
+/** Work and private can each be shown or hidden; at least one stays visible. Decides what every
+    screen shows and where new things go. */
 function SpaceSwitch({ className }: { className?: string }) {
   const c = useTranslations('common')
   const { settings } = useData()
-  const options: Array<{ value: Space | 'all'; label: string }> = [
-    { value: 'work', label: c('work') },
-    { value: 'private', label: c('private') },
-    { value: 'all', label: c('all') },
-  ]
+  const shown = (space: Space) => settings.space === 'all' || settings.space === space
+  const toggle = (space: Space) => {
+    const other: Space = space === 'work' ? 'private' : 'work'
+    // Hiding the only visible space would leave nothing on screen: show the other one instead.
+    void repo.updateSettings({ space: shown(space) ? other : 'all' })
+  }
   return (
-    <div role="group" aria-label={c('space')} className={cx('grid grid-cols-3 rounded-lg bg-surface-2 p-0.5', className)}>
-      {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={settings.space === o.value} onClick={() => void repo.updateSettings({ space: o.value })} className={cx('h-7 rounded-md px-2 text-sm transition-colors', settings.space === o.value ? 'bg-surface font-medium text-ink shadow-sm' : 'text-muted hover:text-ink')}>
-          {o.label}
-        </button>
-      ))}
+    <div role="group" aria-label={c('space')} className={cx('grid grid-cols-2 gap-1', className)}>
+      {(['work', 'private'] as const).map((space) => {
+        const on = shown(space)
+        return (
+          <button
+            key={space}
+            type="button"
+            aria-pressed={on}
+            title={on ? c('hideSpace', { space: c(space) }) : c('showSpace', { space: c(space) })}
+            onClick={() => toggle(space)}
+            className={cx('flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-sm transition-colors', on ? 'border-line-strong bg-surface font-medium text-ink' : 'border-transparent bg-surface-2 text-muted hover:text-ink')}
+          >
+            {on ? <IconEye size={14} className="text-accent-ink" /> : <IconEyeOff size={14} />}
+            <span className={cx(!on && 'line-through decoration-1')}>{c(space)}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -76,16 +89,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const s = useTranslations('shortcuts')
   const router = useRouter()
   const pathname = norm(usePathname())
-  const { ready, tasks, allTasks, entries, projects, settings, today } = useData()
+  const { ready, tasks, allTasks, entries, projects, collections, items, settings, today } = useData()
   const [editId, setEditId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [palette, setPalette] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [newProject, setNewProject] = useState(false)
-  const [capture, setCapture] = useState<Blob | null>(null)
+  const [newCollection, setNewCollection] = useState(false)
+  // undefined: closed; null: open and asking what to take over.
+  const [capture, setCapture] = useState<ImportSource | null | undefined>(undefined)
   const [wantQuickAdd, setWantQuickAdd] = useState(false)
-  const picker = useRef<HTMLInputElement>(null)
   const editing = editId ? allTasks.find((x) => x.id === editId) : undefined
   const inFocus = pathname.startsWith('/app/focus/')
   const activeProjects = projects.filter((p) => p.status === 'active')
@@ -109,14 +123,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => cancelAnimationFrame(id)
   }, [wantQuickAdd, pathname, ready])
 
-  // A screenshot pasted or dropped anywhere becomes the draft of a task.
+  // A screenshot, a calendar file or copied text, pasted or dropped anywhere, opens the dialog that takes entries over.
   useEffect(() => {
     const busy = () => document.querySelector('dialog[open]') !== null
+    const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
     const onPaste = (e: ClipboardEvent) => {
-      const image = imageOf(e.clipboardData?.files)
-      if (!image || busy()) return
+      if (busy()) return
+      if (e.clipboardData?.files.length) {
+        e.preventDefault()
+        void sourceOfFiles(e.clipboardData.files).then((s) => s && setCapture(s))
+        return
+      }
+      const text = e.clipboardData?.getData('text/plain') ?? ''
+      if (text.trim().length < 3 || typing(e.target) || typing(document.activeElement)) return
       e.preventDefault()
-      setCapture(image)
+      setCapture({ kind: 'text', text })
     }
     const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false
     const onDragOver = (e: DragEvent) => {
@@ -125,8 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const onDrop = (e: DragEvent) => {
       if (!hasFiles(e)) return
       e.preventDefault()
-      const image = imageOf(e.dataTransfer?.files)
-      if (image && !busy()) setCapture(image)
+      if (!busy()) void sourceOfFiles(e.dataTransfer?.files).then((s) => s && setCapture(s))
     }
     window.addEventListener('paste', onPaste)
     window.addEventListener('dragover', onDragOver)
@@ -229,9 +249,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     openPalette: () => setPalette(true),
     openShortcuts: () => setShortcuts(true),
     openSettings: () => setSettingsOpen(true),
+    openImport: () => setCapture(null),
+    newCollection: () => setNewCollection(true),
   }
 
-  const isActive = (item: (typeof NAV)[number]) => (item.href === '/app/' ? pathname === '/app/' : pathname.startsWith(item.href) || (item.key === 'projects' && pathname.startsWith('/app/project/')))
+  const isActive = (item: (typeof NAV)[number]) => (item.href === '/app/' ? pathname === '/app/' : pathname.startsWith(item.href) || (item.key === 'projects' && pathname.startsWith('/app/project/')) || (item.key === 'collections' && pathname.startsWith('/app/collection/')))
   const railButton = 'flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink'
 
   return (
@@ -268,14 +290,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )
               })}
             </nav>
-            <div className="mt-6 flex min-h-0 flex-1 flex-col px-3">
-              <div className="flex items-center justify-between pr-0.5 pl-2.5">
-                <h2 className="text-xs font-medium text-muted">{t('projects')}</h2>
-                <IconButton label={t('newProject')} onClick={() => setNewProject(true)} className="size-7">
-                  <IconPlus size={15} />
-                </IconButton>
-              </div>
-              <ul className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+            <div className="mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3">
+              <section>
+                <div className="flex items-center justify-between pr-0.5 pl-2.5">
+                  <h2 className="text-xs font-medium text-muted">{t('projects')}</h2>
+                  <IconButton label={t('newProject')} onClick={() => setNewProject(true)} className="size-7">
+                    <IconPlus size={15} />
+                  </IconButton>
+                </div>
+                <ul className="mt-1 space-y-0.5">
                 {activeProjects.map((p) => {
                   const open = tasks.filter((x) => x.projectId === p.id && x.status === 'open').length
                   return (
@@ -292,13 +315,38 @@ export function AppShell({ children }: { children: ReactNode }) {
                 })}
                 {activeProjects.length === 0 && <li className="px-2.5 py-1 text-xs text-muted">{t('noProjects')}</li>}
               </ul>
+              </section>
+              <section>
+                <div className="flex items-center justify-between pr-0.5 pl-2.5">
+                  <h2 className="text-xs font-medium text-muted">{t('collections')}</h2>
+                  <IconButton label={t('newCollection')} onClick={() => setNewCollection(true)} className="size-7">
+                    <IconPlus size={15} />
+                  </IconButton>
+                </div>
+                <ul className="mt-1 space-y-0.5">
+                  {collections.map((col) => {
+                    const href = `/app/collection/?id=${col.id}`
+                    const count = items.filter((i) => i.collectionId === col.id).length
+                    return (
+                      <li key={col.id}>
+                        <Link href={href} className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink">
+                          <span aria-hidden="true" className="size-2 shrink-0 rounded-sm" style={{ background: col.color }} />
+                          <span className="min-w-0 flex-1 truncate">{col.name}</span>
+                          {count > 0 && <span className="tnum text-xs">{count}</span>}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                  {collections.length === 0 && <li className="px-2.5 py-1 text-xs text-muted">{t('noCollections')}</li>}
+                </ul>
+              </section>
             </div>
             <div className="space-y-0.5 border-t border-line p-3">
               <div className="pb-1.5 empty:hidden">
                 <TimerChip wide />
               </div>
-              <button type="button" className={railButton} onClick={() => picker.current?.click()} title={t('captureHint')}>
-                <IconImage size={17} />
+              <button type="button" className={railButton} onClick={() => setCapture(null)} title={t('captureHint')}>
+                <IconUpload size={17} />
                 {t('capture')}
               </button>
               <button type="button" className={railButton} onClick={() => setShortcuts(true)}>
@@ -319,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <span className="flex-1" />
             <TimerChip />
-            <SpaceSwitch className="w-44 shrink-0 max-[380px]:w-36" />
+            <SpaceSwitch className="w-48 shrink-0 max-[380px]:w-40" />
             <IconButton label={t('search')} onClick={() => setPalette(true)} className="max-sm:hidden">
               <IconSearch />
             </IconButton>
@@ -343,25 +391,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       )}
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          const image = imageOf(e.target.files)
-          if (image) setCapture(image)
-          e.target.value = ''
-        }}
-      />
       {editing && <TaskDialog key={editing.id} task={editing} onClose={() => setEditId(null)} />}
-      {palette && <CommandPalette onClose={() => setPalette(false)} onCapture={() => picker.current?.click()} />}
+      {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {newProject && <ProjectDialog onClose={() => setNewProject(false)} />}
-      {capture && <CaptureDialog image={capture} onClose={() => setCapture(null)} />}
+      {newCollection && <CollectionDialog onClose={() => setNewCollection(false)} onCreated={(id) => router.push(`/app/collection/?id=${id}`)} />}
+      {capture !== undefined && <CaptureDialog initial={capture} onClose={() => setCapture(undefined)} />}
     </AppUIContext.Provider>
   )
 }

@@ -13,23 +13,23 @@ import { cx, Dot } from './ui'
 
 interface Command {
   id: string
-  group: 'actions' | 'views' | 'projects' | 'tasks'
+  group: 'actions' | 'views' | 'projects' | 'collections' | 'tasks'
   label: string
   hint?: string
   color?: string | null
   run: () => void
 }
 
-const GROUPS: Command['group'][] = ['actions', 'views', 'projects', 'tasks']
+const GROUPS: Command['group'][] = ['actions', 'views', 'projects', 'collections', 'tasks']
 
 /** Search and run: jump to a screen, a project or a task, or trigger an action. */
-export function CommandPalette({ onClose, onCapture }: { onClose: () => void; onCapture: () => void }) {
+export function CommandPalette({ onClose }: { onClose: () => void }) {
   const t = useTranslations('palette')
   const n = useTranslations('nav')
   const c = useTranslations('common')
   const router = useRouter()
   const ui = useAppUI()
-  const { projects, tasks, allEntries: entries, projectById, settings, locale } = useData()
+  const { projects, tasks, allEntries: entries, projectById, collections, items, settings, locale } = useData()
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -45,7 +45,8 @@ export function CommandPalette({ onClose, onCapture }: { onClose: () => void; on
     const out: Command[] = [
       { id: 'new-task', group: 'actions', label: t('newTask'), hint: 'N', run: () => ui.newTask() },
       { id: 'new-project', group: 'actions', label: t('newProject'), run: () => ui.newProject() },
-      { id: 'capture', group: 'actions', label: t('capture'), run: onCapture },
+      { id: 'new-collection', group: 'actions', label: t('newCollection'), run: () => ui.newCollection() },
+      { id: 'capture', group: 'actions', label: t('capture'), run: () => ui.openImport() },
       { id: 'mode', group: 'actions', label: settings.dayMode === 'list' ? t('modeTimebox') : t('modeList'), hint: 'T', run: () => void repo.updateSettings({ dayMode: settings.dayMode === 'list' ? 'timebox' : 'list' }) },
     ]
     for (const space of ['work', 'private', 'all'] as const) {
@@ -64,12 +65,18 @@ export function CommandPalette({ onClose, onCapture }: { onClose: () => void; on
     out.push({ id: 'shortcuts', group: 'actions', label: t('shortcuts'), hint: '?', run: () => ui.openShortcuts() })
     NAV.forEach((item, i) => out.push({ id: `view-${item.key}`, group: 'views', label: n(item.key), hint: String(i + 1), run: () => router.push(item.href) }))
     for (const m of projects) out.push({ id: `m-${m.id}`, group: 'projects', label: m.title, color: m.color, run: () => router.push(`/app/project/?id=${m.id}`) })
+    const collectionById = new Map(collections.map((col) => [col.id, col]))
+    for (const col of collections) out.push({ id: `c-${col.id}`, group: 'collections', label: col.name, color: col.color, run: () => router.push(`/app/collection/?id=${col.id}`) })
+    for (const item of items) {
+      const col = collectionById.get(item.collectionId)
+      if (col) out.push({ id: `i-${item.id}`, group: 'collections', label: item.title, color: col.color, hint: col.name, run: () => router.push(`/app/collection/?id=${col.id}`) })
+    }
     for (const task of tasks) {
       if (task.status !== 'open') continue
       out.push({ id: `t-${task.id}`, group: 'tasks', label: task.title, color: task.projectId ? projectById.get(task.projectId)?.color : null, hint: t('taskHint'), run: () => ui.editTask(task.id) })
     }
     return out
-  }, [entries, projects, tasks, projectById, settings.theme, settings.dayMode, settings.space, locale, t, n, c, router, ui, onCapture])
+  }, [entries, projects, tasks, projectById, collections, items, settings.theme, settings.dayMode, settings.space, locale, t, n, c, router, ui])
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = commands

@@ -68,6 +68,67 @@ export interface Attachment {
   createdAt: number
 }
 
+/* ----- collections: lists of one's own, like recipes, books or films ----- */
+
+export type FieldType = 'text' | 'select' | 'checkbox' | 'rating' | 'number' | 'date'
+
+/** A column of a collection, added and named by the user. */
+export interface CollectionField {
+  id: string
+  name: string
+  type: FieldType
+}
+
+/** A list of the user's own making: its name, its columns and how it is shown. */
+export interface Collection {
+  id: string
+  name: string
+  color: string
+  /** null: shown whatever space is on screen. */
+  space: Space | null
+  fields: CollectionField[]
+  view: 'table' | 'cards'
+  sortIndex: number
+  createdAt: number
+}
+
+export type FieldValue = string | number | boolean
+
+/** One row of a collection: a recipe, a book, a film. */
+export interface Item {
+  id: string
+  collectionId: string
+  title: string
+  note: string
+  /** A web address that belongs to the entry; empty when there is none. */
+  link: string
+  /** By field id. A field without a value is simply missing. */
+  values: Record<string, FieldValue>
+  sortIndex: number
+  createdAt: number
+}
+
+/** A file kept with an entry: a PDF, a photo. Stays on this device like everything else. */
+export interface ItemFile {
+  id: string
+  itemId: string
+  name: string
+  blob: Blob
+  createdAt: number
+}
+
+/* ----- the day screen as the user arranged it ----- */
+
+/** What the day screen shows where. Entries are widget ids: 'tasks', 'timeline', 'agenda', 'inbox' or 'collection:<id>'. */
+export interface DayLayout {
+  main: string[]
+  side: string[]
+  /** The row of weekdays under the date. */
+  strip: boolean
+  /** The three numbers beside it. */
+  stats: boolean
+}
+
 export type Language = 'de' | 'en'
 export type Theme = 'system' | 'light' | 'dark'
 
@@ -83,9 +144,16 @@ export interface Settings {
   space: Space | 'all'
   /** How the day is worked: ticking off a list, or giving tasks a time on the timeline. */
   dayMode: 'list' | 'timebox'
+  /** The arrangement of the day screen, one for each way of working. */
+  dashboard: Record<'list' | 'timebox', DayLayout>
   /** OAuth client id for the Google Calendar sync; empty while not set up. */
   googleClientId: string
   googleSyncedAt: number | null
+}
+
+export const DEFAULT_DASHBOARD: Settings['dashboard'] = {
+  list: { main: ['tasks'], side: ['agenda', 'inbox'], strip: true, stats: true },
+  timebox: { main: ['tasks'], side: ['timeline'], strip: true, stats: true },
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -95,6 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   insertAt: 'bottom',
   space: 'work',
   dayMode: 'list',
+  dashboard: DEFAULT_DASHBOARD,
   googleClientId: '',
   googleSyncedAt: null,
 }

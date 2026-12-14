@@ -26,7 +26,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [<Kbd key="k">{t('space')}</Kbd>, t('toggleTimer')],
     [<Kbd key="k">↵</Kbd>, t('openTask')],
     [<>{mod}<Kbd>↵</Kbd></>, t('complete')],
-    [<><Kbd>1</Kbd>–<Kbd>6</Kbd></>, t('views')],
+    [<><Kbd>1</Kbd>–<Kbd>7</Kbd></>, t('views')],
     [<Kbd key="k">Esc</Kbd>, t('escape')],
     [<><ModKeyV ctrl={t('ctrl')} /></>, t('paste')],
     [<Kbd key="k">?</Kbd>, t('help')],

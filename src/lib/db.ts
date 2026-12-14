@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { DEFAULT_SETTINGS, type Attachment, type CalendarBlock, type Project, type Settings, type Task, type TimeEntry } from './types'
+import { DEFAULT_SETTINGS, type Attachment, type CalendarBlock, type Collection, type Item, type ItemFile, type Project, type Settings, type Task, type TimeEntry } from './types'
 
 /** The settings live in one row so they travel with the rest of the data. */
 export interface SettingsRow extends Settings {
@@ -14,6 +14,9 @@ export class PlannerDB extends Dexie {
   blocks!: EntityTable<CalendarBlock, 'id'>
   attachments!: EntityTable<Attachment, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
+  collections!: EntityTable<Collection, 'id'>
+  items!: EntityTable<Item, 'id'>
+  files!: EntityTable<ItemFile, 'id'>
 
   constructor(name = 'dayplanner') {
     super(name)
@@ -24,6 +27,11 @@ export class PlannerDB extends Dexie {
       blocks: 'id, taskId, start, source',
       attachments: 'id, taskId',
       settings: 'id',
+    })
+    this.version(2).stores({
+      collections: 'id, createdAt',
+      items: 'id, collectionId',
+      files: 'id, itemId',
     })
   }
 }

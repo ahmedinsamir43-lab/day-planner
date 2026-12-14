@@ -223,6 +223,93 @@ describe('settings and backup', () => {
   })
 })
 
+describe('collections', () => {
+  const make = async () => {
+    const id = (await repo.createCollection({ name: ' Rezepte ', space: 'private', fields: [{ name: 'Art', type: 'select' }, { name: 'Gekocht', type: 'checkbox' }, { name: ' ', type: 'text' }] }, T0))!
+    const c = (await db.collections.get(id))!
+    return { id, art: c.fields[0].id, cooked: c.fields[1].id, c }
+  }
+
+  it('creates a collection with its columns and ignores blank names', async () => {
+    const { c } = await make()
+    expect(c).toMatchObject({ name: 'Rezepte', space: 'private', view: 'table', sortIndex: 1 })
+    expect(c.fields.map((f) => [f.name, f.type])).toEqual([['Art', 'select'], ['Gekocht', 'checkbox']])
+    expect(await repo.createCollection({ name: '  ', space: null })).toBeNull()
+    await repo.updateCollection(c.id, { name: '  ' })
+    await repo.updateCollection(c.id, { view: 'cards', space: null })
+    expect(await db.collections.get(c.id)).toMatchObject({ name: 'Rezepte', view: 'cards', space: null })
+  })
+
+  it('adds entries in order, with a safe link, and stores values by column type', async () => {
+    const { id, art, cooked } = await make()
+    const a = (await repo.addItem(id, ' Pasta ', { link: 'chefkoch.de/pasta' }, T0))!
+    const b = (await repo.addItem(id, 'Dal', { link: 'javascript:alert(1)' }, T0 + 1))!
+    expect(await repo.addItem(id, '   ')).toBeNull()
+    expect(await repo.addItem('nope', 'Verloren')).toBeNull()
+    expect(await db.items.get(a)).toMatchObject({ title: 'Pasta', link: 'https://chefkoch.de/pasta', sortIndex: 1 })
+    expect(await db.items.get(b)).toMatchObject({ link: '', sortIndex: 2 })
+
+    await repo.setItemValue(a, art, ' Vegan ')
+    await repo.setItemValue(a, cooked, true)
+    await repo.setItemValue(a, 'unknown', 'x')
+    expect((await db.items.get(a))!.values).toEqual({ [art]: 'Vegan', [cooked]: true })
+    await repo.setItemValue(a, cooked, false)
+    await repo.setItemValue(a, art, '')
+    expect((await db.items.get(a))!.values).toEqual({})
+
+    await repo.updateItem(a, { title: '  ', note: 'Mehr Knoblauch', link: 'https://example.com/x y' })
+    expect(await db.items.get(a)).toMatchObject({ title: 'Pasta', note: 'Mehr Knoblauch', link: '' })
+  })
+
+  it('renames, retypes and removes columns, dropping values that no longer fit', async () => {
+    const { id, art, cooked } = await make()
+    const item = (await repo.addItem(id, 'Pasta'))!
+    await repo.setItemValue(item, art, 'Vegan')
+    await repo.setItemValue(item, cooked, true)
+    const rating = (await repo.addField(id, 'Bewertung', 'rating'))!
+    await repo.setItemValue(item, rating, 9)
+    await repo.setItemValue(item, rating, 4)
+    expect((await db.items.get(item))!.values[rating]).toBe(4)
+
+    await repo.updateField(id, art, { name: 'Küche' })
+    expect((await db.items.get(item))!.values[art]).toBe('Vegan')
+    await repo.updateField(id, art, { type: 'number' })
+    expect((await db.items.get(item))!.values[art]).toBeUndefined()
+    await repo.removeField(id, cooked)
+    expect((await db.collections.get(id))!.fields.map((f) => f.name)).toEqual(['Küche', 'Bewertung'])
+    expect((await db.items.get(item))!.values).toEqual({ [rating]: 4 })
+  })
+
+  it('keeps files with an entry and removes them with it or with the collection', async () => {
+    const { id } = await make()
+    const a = (await repo.addItem(id, 'Pasta'))!
+    const b = (await repo.addItem(id, 'Dal'))!
+    const file = await repo.addFile(a, new Blob(['%PDF']), 'pasta.pdf', T0)
+    await repo.addFile(a, new Blob(['x']), ' ', T0)
+    await repo.addFile(b, new Blob(['y']), 'dal.pdf', T0)
+    expect((await db.files.where('itemId').equals(a).toArray()).map((f) => f.name).sort()).toEqual(['Datei', 'pasta.pdf'])
+    await repo.deleteFile(file)
+    await repo.deleteItem(a)
+    expect(await db.files.count()).toBe(1)
+    await repo.deleteCollection(id)
+    expect([await db.collections.count(), await db.items.count(), await db.files.count()]).toEqual([0, 0, 0])
+  })
+
+  it('travels in a backup, and old backups without collections still load', async () => {
+    const { id } = await make()
+    await repo.addItem(id, 'Pasta')
+    const backup = await repo.exportBackup(T0)
+    const other = new PlannerDB(`test-restore-${count++}`)
+    const restored = makeRepo(other)
+    expect(await restored.importBackup(JSON.parse(JSON.stringify(backup)))).toBe(true)
+    expect((await other.collections.toArray()).map((c) => c.name)).toEqual(['Rezepte'])
+    expect((await other.items.toArray()).map((i) => i.title)).toEqual(['Pasta'])
+    const { collections: _c, items: _i, ...old } = backup
+    expect(await restored.importBackup(JSON.parse(JSON.stringify(old)))).toBe(true)
+    expect(await other.collections.count()).toBe(0)
+  })
+})
+
 describe('example data', () => {
   it('fills an empty app once, with consistent references, and can be cleared again', async () => {
     const { demoData } = await import('./seed')

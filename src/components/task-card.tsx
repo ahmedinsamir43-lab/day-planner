@@ -70,7 +70,7 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
   return (
     <li
       ref={rootRef}
-      style={style}
+      style={{ ...style, ['--hatch' as string]: project?.color ?? 'var(--muted)' }}
       data-task-id={task.id}
       aria-current={selected ? 'true' : undefined}
       className={cx(
@@ -78,7 +78,7 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
         compact ? 'py-2 pr-1.5 pl-3.5' : 'py-2.5 pr-2 pl-4',
         running ? 'border-accent bg-accent-soft' : selected ? 'border-line-strong bg-surface' : 'border-line bg-surface',
         selected && 'shadow-[0_0_0_3px_var(--accent-soft)]',
-        done && !completing && 'opacity-55',
+        done && !completing && 'hatch-done opacity-70',
         done && 'is-done',
         completing && 'is-completing',
         dragging && 'opacity-30',

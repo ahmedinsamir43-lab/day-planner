@@ -40,7 +40,7 @@ export function IconButton({ label, className, type = 'button', ...rest }: Butto
 }
 
 /** A modal on the native <dialog>, so focus trapping and Escape come from the browser. */
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean | 'xl' }) {
   const t = useTranslations('common')
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -56,7 +56,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       onClick={(e) => {
         if (e.target === ref.current) onClose()
       }}
-      className={cx('rise m-auto w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop', wide ? 'max-w-2xl' : 'max-w-md')}
+      className={cx('rise m-auto w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop', wide === 'xl' ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md')}
     >
       <div className="flex items-center justify-between gap-4 px-6 pt-5">
         <h2 id={titleId} className="text-lg font-semibold">
