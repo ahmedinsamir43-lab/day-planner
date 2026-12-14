@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, atMinutes, fmtClock, fmtHours, fmtMinutes, isoWeek, parseTime, startOfWeek } from './dates'
-import { BACKLOG, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
-import type { CalendarBlock, Mission, Task, TimeEntry } from './types'
+import { autoPlan, BACKLOG, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
+import type { CalendarBlock, Project, Task, TimeEntry } from './types'
 
 const MON = '2026-12-14'
 const T0 = atMinutes(MON, 9 * 60)
@@ -10,9 +10,9 @@ const MIN = 60_000
 let n = 0
 function task(title: string, over: Partial<Task> = {}): Task {
   n++
-  return { id: title, missionId: null, title, estimateMin: null, status: 'open', sortIndex: n, plannedFor: MON, doneAt: null, createdAt: n, ...over }
+  return { id: title, projectId: null, space: 'work', title, note: '', estimateMin: null, status: 'open', sortIndex: n, plannedFor: MON, doneAt: null, createdAt: n, ...over }
 }
-const mission = (title: string): Mission => ({ id: title, title, description: '', color: '#000', status: 'active', targetHours: null, createdAt: 0, achievedAt: null })
+const project = (title: string): Project => ({ id: title, title, description: '', color: '#000', status: 'active', space: 'work', createdAt: 0, doneAt: null })
 const entry = (taskId: string, start: number, end: number | null): TimeEntry => ({ id: `${taskId}-${start}`, taskId, start, end })
 const apply = (tasks: Task[], patches: Array<{ id: string } & Partial<Task>>) => tasks.map((t) => ({ ...t, ...patches.find((p) => p.id === t.id) }))
 const titles = (tasks: Task[], key: string) => openTasksOf(tasks, key).map((t) => t.title)
@@ -93,13 +93,22 @@ describe('task lists', () => {
     expect(rolloverPatches(rolled, MON)).toEqual([])
   })
 
-  it('reads estimate and mission out of a quick-add line', () => {
-    const missions = [mission('Halbmarathon laufen'), mission('Kunden gewinnen')]
-    expect(parseQuickAdd('Intervalle 45m', missions)).toEqual({ title: 'Intervalle', estimateMin: 45, missionId: null })
-    expect(parseQuickAdd('Intervalle 1,5h #halb', missions)).toEqual({ title: 'Intervalle', estimateMin: 90, missionId: 'Halbmarathon laufen' })
-    expect(parseQuickAdd('Angebot #kunden 2 std', missions)).toEqual({ title: 'Angebot', estimateMin: 120, missionId: 'Kunden gewinnen' })
-    expect(parseQuickAdd('Kapitel 3 lesen', missions)).toEqual({ title: 'Kapitel 3 lesen', estimateMin: null, missionId: null })
-    expect(parseQuickAdd('Issue #412 ansehen', missions)).toEqual({ title: 'Issue #412 ansehen', estimateMin: null, missionId: null })
+  it('reads estimate and project out of a quick-add line', () => {
+    const projects = [project('Halbmarathon laufen'), project('Kunden gewinnen')]
+    expect(parseQuickAdd('Intervalle 45m', projects)).toEqual({ title: 'Intervalle', estimateMin: 45, projectId: null })
+    expect(parseQuickAdd('Intervalle 1,5h #halb', projects)).toEqual({ title: 'Intervalle', estimateMin: 90, projectId: 'Halbmarathon laufen' })
+    expect(parseQuickAdd('Angebot #kunden 2 std', projects)).toEqual({ title: 'Angebot', estimateMin: 120, projectId: 'Kunden gewinnen' })
+    expect(parseQuickAdd('Kapitel 3 lesen', projects)).toEqual({ title: 'Kapitel 3 lesen', estimateMin: null, projectId: null })
+    expect(parseQuickAdd('Issue #412 ansehen', projects)).toEqual({ title: 'Issue #412 ansehen', estimateMin: null, projectId: null })
+  })
+})
+
+describe('spaces', () => {
+  it('shows a space, or everything, and always what has no space', () => {
+    const items = [{ space: 'work' as const }, { space: 'private' as const }, { space: null }]
+    expect(items.filter(inSpace('work'))).toEqual([{ space: 'work' }, { space: null }])
+    expect(items.filter(inSpace('private'))).toEqual([{ space: 'private' }, { space: null }])
+    expect(items.filter(inSpace('all'))).toHaveLength(3)
   })
 })
 
@@ -115,19 +124,19 @@ describe('focus', () => {
 })
 
 describe('tracked time', () => {
-  const tasks = [task('run', { missionId: 'm1' }), task('pitch', { missionId: 'm2' }), task('inbox')]
+  const tasks = [task('run', { projectId: 'm1' }), task('pitch', { projectId: 'm2' }), task('inbox')]
 
   it('sums time per task, counting the running entry up to now', () => {
     const entries = [entry('run', T0, T0 + 30 * MIN), entry('run', T0 + 60 * MIN, null)]
     expect(trackedByTask(entries, T0 + 70 * MIN).get('run')).toBe(40 * MIN)
   })
 
-  it('counts only tasks with a mission as mission hours', () => {
+  it('splits tracked time into project time and the rest', () => {
     const entries = [entry('run', T0, T0 + 60 * MIN), entry('pitch', T0 + 60 * MIN, T0 + 90 * MIN), entry('inbox', T0 + 90 * MIN, T0 + 135 * MIN)]
     const split = daySplit(entries, tasks, MON, T0 + 200 * MIN)
     expect(split.total).toBe(135 * MIN)
-    expect(split.mission).toBe(90 * MIN)
-    expect([...split.byMission]).toEqual([['m1', 60 * MIN], ['m2', 30 * MIN]])
+    expect(split.project).toBe(90 * MIN)
+    expect([...split.byProject]).toEqual([['m1', 60 * MIN], ['m2', 30 * MIN]])
   })
 
   it('cuts entries at the edges of the range', () => {
@@ -135,7 +144,7 @@ describe('tracked time', () => {
     expect(daySplit(night, tasks, MON, 0).total).toBe(60 * MIN)
     expect(daySplit(night, tasks, '2026-12-15', 0).total).toBe(60 * MIN)
     expect(daySplit(night, tasks, '2026-12-16', 0).total).toBe(0)
-    expect(timeSplit(night, tasks, atMinutes(MON, 0), atMinutes('2026-12-21', 0), 0).mission).toBe(120 * MIN)
+    expect(timeSplit(night, tasks, atMinutes(MON, 0), atMinutes('2026-12-21', 0), 0).project).toBe(120 * MIN)
   })
 
   it('groups time by day and splits entries at midnight', () => {
@@ -146,10 +155,10 @@ describe('tracked time', () => {
     ])
   })
 
-  it('ignores time of tasks that no longer exist when splitting by mission', () => {
+  it('ignores time of tasks that no longer exist when splitting by project', () => {
     const split = daySplit([entry('gone', T0, T0 + 10 * MIN)], tasks, MON, 0)
     expect(split.total).toBe(10 * MIN)
-    expect(split.mission).toBe(0)
+    expect(split.project).toBe(0)
   })
 })
 
@@ -176,9 +185,49 @@ describe('timeline', () => {
 
   it('lists the blocks of a day', () => {
     const blocks: CalendarBlock[] = [
-      { id: '1', taskId: null, title: 'Zahnarzt', start: atMinutes(MON, 600), end: atMinutes(MON, 660), type: 'external' },
-      { id: '2', taskId: null, title: 'morgen', start: atMinutes('2026-12-15', 600), end: atMinutes('2026-12-15', 660), type: 'planned' },
+      { id: '1', taskId: null, title: 'Zahnarzt', start: atMinutes(MON, 600), end: atMinutes(MON, 660), type: 'external', space: null, source: 'local', externalId: null },
+      { id: '2', taskId: null, title: 'morgen', start: atMinutes('2026-12-15', 600), end: atMinutes('2026-12-15', 660), type: 'planned', space: null, source: 'local', externalId: null },
     ]
     expect(blocksOfDay(blocks, MON).map((p) => p.item.title)).toEqual(['Zahnarzt'])
+  })
+})
+
+describe('autoPlan', () => {
+  const block = (startMin: number, endMin: number, taskId: string | null = null): CalendarBlock => ({ id: `b${startMin}`, taskId, title: 'x', start: atMinutes(MON, startMin), end: atMinutes(MON, endMin), type: taskId ? 'planned' : 'external', space: null, source: 'local', externalId: null })
+
+  it('fills the gaps in list order and keeps clear of what is already there', () => {
+    const tasks = [task('a', { estimateMin: 60 }), task('b', { estimateMin: 45 }), task('c')]
+    const slots = autoPlan(tasks, [block(10 * 60, 11 * 60)], MON, 9 * 60 + 5, 18 * 60)
+    expect(slots).toEqual([
+      { taskId: 'a', startMin: 11 * 60, endMin: 12 * 60 },
+      { taskId: 'b', startMin: 9 * 60 + 15, endMin: 10 * 60 },
+      { taskId: 'c', startMin: 12 * 60, endMin: 12 * 60 + 30 },
+    ])
+  })
+
+  it('leaves tasks that already have a block, are done, or do not fit', () => {
+    const tasks = [task('boxed'), task('done', { status: 'done' }), task('long', { estimateMin: 240 }), task('short', { estimateMin: 15 })]
+    const slots = autoPlan(tasks, [block(9 * 60, 10 * 60, 'boxed')], MON, 9 * 60, 12 * 60)
+    expect(slots).toEqual([{ taskId: 'short', startMin: 10 * 60, endMin: 10 * 60 + 15 }])
+  })
+})
+
+describe('review', () => {
+  it('splits tracked time by space and day, and lists what was finished', () => {
+    const tasks = [task('w', { status: 'done', doneAt: T0 + 30 * MIN }), task('p', { space: 'private' }), task('late', { status: 'done', doneAt: atMinutes(addDays(MON, 1), 600) })]
+    const entries = [entry('w', T0, T0 + 30 * MIN), entry('p', atMinutes(MON, 23 * 60 + 30), atMinutes(addDays(MON, 1), 30)), entry('gone', T0, T0 + MIN)]
+    const [mon, tue] = reviewDays(tasks, entries, [MON, addDays(MON, 1)], T0)
+    expect(mon).toMatchObject({ work: 30 * MIN, private: 30 * MIN })
+    expect(mon.done.map((t) => t.title)).toEqual(['w'])
+    expect(tue).toMatchObject({ work: 0, private: 30 * MIN })
+    expect(tue.done.map((t) => t.title)).toEqual(['late'])
+  })
+
+  it('picks round steps for the hour axis', () => {
+    expect(hourTicks(0)).toEqual([0, 0.25])
+    expect(hourTicks(0.8)).toEqual([0, 0.25, 0.5, 0.75, 1])
+    expect(hourTicks(3.2)).toEqual([0, 1, 2, 3, 4])
+    expect(hourTicks(7)).toEqual([0, 2, 4, 6, 8])
+    expect(hourTicks(9.5)).toEqual([0, 3, 6, 9, 12])
   })
 })

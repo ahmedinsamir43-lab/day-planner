@@ -1,8 +1,10 @@
 /* Every write to the database goes through here, so the rules that span tables
    (one timer at a time, ticking a task stops its timer) hold wherever they are triggered. */
-import { db as defaultDb, type KompassDB } from './db'
-import { BACKLOG, movePatches, rolloverPatches, sortIndexFor, type ListKey } from './logic'
-import { DEFAULT_SETTINGS, MISSION_COLORS, type CalendarBlock, type ISODate, type Mission, type Settings, type Task } from './types'
+import { db as defaultDb, type PlannerDB } from './db'
+import { reconcileEvents, type IncomingEvent } from './google'
+import { BACKLOG, movePatches, openTasksOf, rolloverPatches, sortIndexFor, type ListKey } from './logic'
+import type { DemoData } from './seed'
+import { DEFAULT_SETTINGS, PROJECT_COLORS, type CalendarBlock, type ISODate, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
 
 export const uid = (): string => crypto.randomUUID()
 
@@ -12,12 +14,28 @@ export const MIN_ENTRY_MS = 1000
 export interface NewTask {
   title: string
   plannedFor: ISODate | null
-  missionId?: string | null
+  space: Space
+  projectId?: string | null
   estimateMin?: number | null
+  note?: string
   at?: 'top' | 'bottom'
 }
 
-export function makeRepo(db: KompassDB) {
+export type NewBlock = Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type'> & Partial<Pick<CalendarBlock, 'taskId' | 'space'>>
+
+/** Everything except pasted images, as written to and read from a backup file. */
+export interface Backup {
+  app: 'dayplanner'
+  version: 1
+  exportedAt: number
+  projects: Project[]
+  tasks: Task[]
+  timeEntries: TimeEntry[]
+  blocks: CalendarBlock[]
+  settings: Settings
+}
+
+export function makeRepo(db: PlannerDB) {
   /** Ends the running entry, if any. Call inside a transaction on timeEntries. */
   async function stopRunning(now: number, onlyTaskId?: string): Promise<void> {
     const running = await db.timeEntries.filter((e) => e.end === null).toArray()
@@ -28,42 +46,52 @@ export function makeRepo(db: KompassDB) {
     }
   }
 
-  return {
-    /* ----- missions ----- */
+  async function moveTask(id: string, key: ListKey, index: number): Promise<void> {
+    await db.transaction('rw', db.tasks, async () => {
+      for (const { id: taskId, ...patch } of movePatches(await db.tasks.toArray(), id, key, index)) {
+        await db.tasks.update(taskId, patch)
+      }
+    })
+  }
 
-    async createMission(input: { title: string; description?: string; color?: string; targetHours?: number | null }, now = Date.now()): Promise<string | null> {
+  return {
+    /* ----- projects ----- */
+
+    async createProject(input: { title: string; space: Space; description?: string; color?: string }, now = Date.now()): Promise<string | null> {
       const title = input.title.trim()
       if (!title) return null
-      const count = await db.missions.count()
-      const mission: Mission = {
+      const count = await db.projects.count()
+      const project: Project = {
         id: uid(),
         title,
         description: input.description?.trim() ?? '',
-        color: input.color ?? MISSION_COLORS[count % MISSION_COLORS.length],
+        color: input.color ?? PROJECT_COLORS[count % PROJECT_COLORS.length],
         status: 'active',
-        targetHours: input.targetHours ?? null,
+        space: input.space,
         createdAt: now,
-        achievedAt: null,
+        doneAt: null,
       }
-      await db.missions.add(mission)
-      return mission.id
+      await db.projects.add(project)
+      return project.id
     },
 
-    async updateMission(id: string, patch: Partial<Omit<Mission, 'id' | 'createdAt' | 'achievedAt'>>, now = Date.now()): Promise<void> {
-      await db.transaction('rw', db.missions, async () => {
-        const mission = await db.missions.get(id)
-        if (!mission) return
-        const next: Partial<Mission> = { ...patch }
-        if (patch.status && patch.status !== mission.status) next.achievedAt = patch.status === 'achieved' ? now : null
-        await db.missions.update(id, next)
+    /** Changes a project. Moving it to the other space takes its tasks along. */
+    async updateProject(id: string, patch: Partial<Omit<Project, 'id' | 'createdAt' | 'doneAt'>>, now = Date.now()): Promise<void> {
+      await db.transaction('rw', db.projects, db.tasks, async () => {
+        const project = await db.projects.get(id)
+        if (!project) return
+        const next: Partial<Project> = { ...patch }
+        if (patch.status && patch.status !== project.status) next.doneAt = patch.status === 'done' ? now : null
+        await db.projects.update(id, next)
+        if (patch.space && patch.space !== project.space) await db.tasks.where('projectId').equals(id).modify({ space: patch.space })
       })
     },
 
-    /** Deletes a mission. Its tasks and their tracked time stay, without a mission. */
-    async deleteMission(id: string): Promise<void> {
-      await db.transaction('rw', db.missions, db.tasks, async () => {
-        await db.tasks.where('missionId').equals(id).modify({ missionId: null })
-        await db.missions.delete(id)
+    /** Deletes a project. Its tasks and their tracked time stay, without a project. */
+    async deleteProject(id: string): Promise<void> {
+      await db.transaction('rw', db.projects, db.tasks, async () => {
+        await db.tasks.where('projectId').equals(id).modify({ projectId: null })
+        await db.projects.delete(id)
       })
     },
 
@@ -75,14 +103,15 @@ export function makeRepo(db: KompassDB) {
       const id = uid()
       await db.transaction('rw', db.tasks, async () => {
         const key: ListKey = input.plannedFor ?? BACKLOG
-        const all = await db.tasks.toArray()
         const task: Task = {
           id,
-          missionId: input.missionId ?? null,
+          projectId: input.projectId ?? null,
+          space: input.space,
           title,
+          note: input.note ?? '',
           estimateMin: input.estimateMin ?? null,
           status: 'open',
-          sortIndex: sortIndexFor(all, key, input.at ?? 'bottom'),
+          sortIndex: sortIndexFor(await db.tasks.toArray(), key, input.at ?? 'bottom'),
           plannedFor: input.plannedFor,
           doneAt: null,
           createdAt: now,
@@ -92,7 +121,7 @@ export function makeRepo(db: KompassDB) {
       return id
     },
 
-    async updateTask(id: string, patch: Partial<Pick<Task, 'title' | 'missionId' | 'estimateMin'>>): Promise<void> {
+    async updateTask(id: string, patch: Partial<Pick<Task, 'title' | 'projectId' | 'estimateMin' | 'note' | 'space'>>): Promise<void> {
       await db.tasks.update(id, patch)
     },
 
@@ -111,27 +140,30 @@ export function makeRepo(db: KompassDB) {
       })
     },
 
-    /** Deletes a task with its tracked time. Blocks planned for it stay as plain blocks. */
+    /** Deletes a task with its tracked time and images. Blocks planned for it go too. */
     async deleteTask(id: string): Promise<void> {
-      await db.transaction('rw', db.tasks, db.timeEntries, db.blocks, async () => {
+      await db.transaction('rw', db.tasks, db.timeEntries, db.blocks, db.attachments, async () => {
         await db.timeEntries.where('taskId').equals(id).delete()
-        await db.blocks.where('taskId').equals(id).modify({ taskId: null })
+        await db.blocks.where('taskId').equals(id).delete()
+        await db.attachments.where('taskId').equals(id).delete()
         await db.tasks.delete(id)
       })
     },
 
-    /** Puts an open task at a position of a day or of the backlog. */
-    async moveTask(id: string, key: ListKey, index: number): Promise<void> {
-      await db.transaction('rw', db.tasks, async () => {
-        for (const { id: taskId, ...patch } of movePatches(await db.tasks.toArray(), id, key, index)) {
-          await db.tasks.update(taskId, patch)
-        }
-      })
+    /** Puts an open task at a position of a day or of the inbox. */
+    moveTask,
+
+    /** Drops an open task onto another task of a list, or at the end of the list (`overId: null`).
+        Positions are worked out on the whole list, so it is safe to call from a filtered view. */
+    async moveTaskOver(id: string, key: ListKey, overId: string | null): Promise<void> {
+      const list = openTasksOf(await db.tasks.toArray(), key)
+      const index = overId ? list.findIndex((t) => t.id === overId) : -1
+      await moveTask(id, key, index === -1 ? list.length : index)
     },
 
-    /** Moves a task to the end of a day or of the backlog. */
+    /** Moves a task to the end of a day or of the inbox. */
     async sendTask(id: string, key: ListKey): Promise<void> {
-      await this.moveTask(id, key, Number.MAX_SAFE_INTEGER)
+      await moveTask(id, key, Number.MAX_SAFE_INTEGER)
     },
 
     /** Carries unfinished tasks of past days over to today. */
@@ -169,29 +201,57 @@ export function makeRepo(db: KompassDB) {
       else await this.startTimer(taskId, now)
     },
 
-    async updateEntry(id: string, patch: { start?: number; end?: number }): Promise<void> {
-      await db.timeEntries.update(id, patch)
-    },
-
     async deleteEntry(id: string): Promise<void> {
       await db.timeEntries.delete(id)
     },
 
     /* ----- calendar blocks ----- */
 
-    async addBlock(block: Omit<CalendarBlock, 'id'>): Promise<string | null> {
+    async addBlock(block: NewBlock): Promise<string | null> {
       if (block.end <= block.start) return null
       const id = uid()
-      await db.blocks.add({ ...block, id })
+      await db.blocks.add({ taskId: null, space: null, ...block, id, source: 'local', externalId: null })
       return id
     },
 
-    async updateBlock(id: string, patch: Partial<Omit<CalendarBlock, 'id'>>): Promise<void> {
+    async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space'>>): Promise<void> {
       await db.blocks.update(id, patch)
     },
 
     async deleteBlock(id: string): Promise<void> {
       await db.blocks.delete(id)
+    },
+
+    /* ----- images ----- */
+
+    async addAttachment(taskId: string, blob: Blob, now = Date.now()): Promise<void> {
+      await db.attachments.add({ id: uid(), taskId, blob, createdAt: now })
+    },
+
+    /* ----- Google Calendar ----- */
+
+    /** Makes the Google blocks between two instants equal to what Google returned for that span:
+        new events are added, changed ones updated, vanished ones removed. Local blocks are untouched. */
+    async applyGoogleEvents(incoming: IncomingEvent[], from: number, to: number, now = Date.now()): Promise<{ added: number; updated: number; removed: number }> {
+      return db.transaction('rw', db.blocks, db.settings, async () => {
+        const existing = await db.blocks.where('source').equals('google').toArray()
+        const { add, update, remove } = reconcileEvents(existing, incoming, from, to)
+        for (const e of add) await db.blocks.add({ id: uid(), taskId: null, title: e.title, start: e.start, end: e.end, type: 'external', space: null, source: 'google', externalId: e.externalId })
+        for (const { id, ...patch } of update) await db.blocks.update(id, patch)
+        await db.blocks.bulkDelete(remove)
+        const row = await db.settings.get('settings')
+        if (row) await db.settings.update('settings', { googleSyncedAt: now })
+        else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, googleSyncedAt: now })
+        return { added: add.length, updated: update.length, removed: remove.length }
+      })
+    },
+
+    /** Removes everything that came from Google and forgets the last sync. */
+    async disconnectGoogle(): Promise<void> {
+      await db.transaction('rw', db.blocks, db.settings, async () => {
+        await db.blocks.where('source').equals('google').delete()
+        await db.settings.update('settings', { googleSyncedAt: null })
+      })
     },
 
     /* ----- settings and backup ----- */
@@ -201,6 +261,56 @@ export function makeRepo(db: KompassDB) {
         const row = await db.settings.get('settings')
         if (row) await db.settings.update('settings', patch)
         else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, ...patch })
+      })
+    },
+
+    async exportBackup(now = Date.now()): Promise<Backup> {
+      const row = await db.settings.get('settings')
+      const { id: _id, ...settings } = row ?? { id: 'settings', ...DEFAULT_SETTINGS }
+      return {
+        app: 'dayplanner',
+        version: 1,
+        exportedAt: now,
+        projects: await db.projects.toArray(),
+        tasks: await db.tasks.toArray(),
+        timeEntries: await db.timeEntries.toArray(),
+        blocks: await db.blocks.toArray(),
+        settings: { ...DEFAULT_SETTINGS, ...settings },
+      }
+    },
+
+    /** Replaces all data with a backup. Returns false, changing nothing, if the file is not one. */
+    async importBackup(raw: unknown): Promise<boolean> {
+      const b = raw as Partial<Backup> | null
+      if (!b || b.app !== 'dayplanner' || b.version !== 1 || !Array.isArray(b.tasks) || !Array.isArray(b.projects)) return false
+      await db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.attachments, db.settings], async () => {
+        await Promise.all([db.projects.clear(), db.tasks.clear(), db.timeEntries.clear(), db.blocks.clear(), db.attachments.clear(), db.settings.clear()])
+        await db.projects.bulkAdd(b.projects as Project[])
+        await db.tasks.bulkAdd(b.tasks as Task[])
+        await db.timeEntries.bulkAdd(b.timeEntries ?? [])
+        await db.blocks.bulkAdd(b.blocks ?? [])
+        await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, ...b.settings })
+      })
+      return true
+    },
+
+    /** Fills an empty app with example data. Does nothing, and returns false, once there are tasks or projects. */
+    async loadDemo(data: DemoData): Promise<boolean> {
+      return db.transaction('rw', db.projects, db.tasks, db.timeEntries, db.blocks, async () => {
+        if ((await db.tasks.count()) > 0 || (await db.projects.count()) > 0) return false
+        await db.projects.bulkAdd(data.projects)
+        await db.tasks.bulkAdd(data.tasks)
+        await db.timeEntries.bulkAdd(data.timeEntries)
+        await db.blocks.bulkAdd(data.blocks)
+        return true
+      })
+    },
+
+    /** Removes every project, task, time entry, block and image. The settings stay. */
+    async clearAll(): Promise<void> {
+      await db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.attachments, db.settings], async () => {
+        await Promise.all([db.projects.clear(), db.tasks.clear(), db.timeEntries.clear(), db.blocks.clear(), db.attachments.clear()])
+        await db.settings.update('settings', { googleSyncedAt: null })
       })
     },
   }

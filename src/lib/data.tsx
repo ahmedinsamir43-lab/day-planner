@@ -4,21 +4,30 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { todayISO } from './dates'
 import { db } from './db'
+import { inSpace } from './logic'
 import { repo } from './repo'
-import { DEFAULT_SETTINGS, type CalendarBlock, type ISODate, type Language, type Mission, type Settings, type Task, type TimeEntry } from './types'
+import { DEFAULT_SETTINGS, type CalendarBlock, type ISODate, type Language, type Project, type Settings, type Space, type Task, type TimeEntry } from './types'
 
 export interface Data {
   /** False until the first read from IndexedDB has come back. */
   ready: boolean
-  missions: Mission[]
+  /** What belongs to the space on screen (work, private or both). Screens show these. */
+  projects: Project[]
   tasks: Task[]
   entries: TimeEntry[]
   blocks: CalendarBlock[]
+  /** Everything, whatever the space. For what must not disappear on a switch: the running timer, lookups. */
+  allTasks: Task[]
+  allEntries: TimeEntry[]
+  allProjects: Project[]
+  allBlocks: CalendarBlock[]
+  projectById: Map<string, Project>
   settings: Settings
+  /** The space new things are created in: the one on screen, or work while both are shown. */
+  defaultSpace: Space
   /** The language in use: the stored choice, or the browser's. */
   locale: Language
   today: ISODate
-  missionById: Map<string, Mission>
 }
 
 const DataContext = createContext<Data | null>(null)
@@ -30,7 +39,7 @@ const browserLanguage = (): Language => (typeof navigator !== 'undefined' && !na
 /** Reads everything once and keeps it live. The data of one person fits in memory with room to
     spare, and having plain arrays lets every screen derive what it shows with pure functions. */
 export function DataProvider({ children }: { children: ReactNode }) {
-  const missions = useLiveQuery(() => db.missions.orderBy('createdAt').toArray(), [])
+  const projects = useLiveQuery(() => db.projects.orderBy('createdAt').toArray(), [])
   const tasks = useLiveQuery(() => db.tasks.toArray(), [])
   const entries = useLiveQuery(() => db.timeEntries.toArray(), [])
   const blocks = useLiveQuery(() => db.blocks.toArray(), [])
@@ -50,7 +59,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const ready = missions !== undefined && tasks !== undefined && entries !== undefined && blocks !== undefined && settingsRow !== undefined
+  const ready = projects !== undefined && tasks !== undefined && entries !== undefined && blocks !== undefined && settingsRow !== undefined
 
   useEffect(() => {
     if (ready) void repo.rollover(today)
@@ -58,19 +67,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data = useMemo<Data>(() => {
     const settings: Settings = settingsRow ? { ...DEFAULT_SETTINGS, ...settingsRow } : DEFAULT_SETTINGS
-    const list = missions ?? EMPTY
+    const allProjects = projects ?? EMPTY
+    const allTasks = tasks ?? EMPTY
+    const allEntries = entries ?? EMPTY
+    const visible = inSpace(settings.space)
+    const shownTasks = settings.space === 'all' ? allTasks : allTasks.filter(visible)
+    const shownIds = new Set(shownTasks.map((t) => t.id))
     return {
       ready,
-      missions: list,
-      tasks: tasks ?? EMPTY,
-      entries: entries ?? EMPTY,
-      blocks: blocks ?? EMPTY,
+      projects: allProjects.filter(visible),
+      tasks: shownTasks,
+      entries: settings.space === 'all' ? allEntries : allEntries.filter((e) => shownIds.has(e.taskId)),
+      // A block planned for a task follows that task; any other block follows its own space.
+      blocks: (blocks ?? EMPTY).filter((b) => (b.taskId ? shownIds.has(b.taskId) : visible(b))),
+      allTasks,
+      allEntries,
+      allProjects,
+      allBlocks: blocks ?? EMPTY,
+      projectById: new Map(allProjects.map((p) => [p.id, p])),
       settings,
+      defaultSpace: settings.space === 'all' ? 'work' : settings.space,
       locale: !mounted ? 'de' : (settings.language ?? browserLanguage()),
       today,
-      missionById: new Map(list.map((m) => [m.id, m])),
     }
-  }, [ready, missions, tasks, entries, blocks, settingsRow, mounted, today])
+  }, [ready, projects, tasks, entries, blocks, settingsRow, mounted, today])
 
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>
 }

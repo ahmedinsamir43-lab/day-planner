@@ -3,10 +3,12 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { BlockDialog } from '@/components/block-dialog'
-import { IconLeft, IconPlus, IconRight } from '@/components/icons'
+import { useAppUI } from '@/components/app-ui'
+import { IconLeft, IconPlus, IconRight, IconSync } from '@/components/icons'
 import { TimeGrid } from '@/components/time-grid'
 import { Button, IconButton } from '@/components/ui'
 import { useData } from '@/lib/data'
+import { syncGoogle } from '@/lib/google-sync'
 import { addDays, atMinutes, fmtDate, isoWeek, minutesOfDay, rangeDays, startOfWeek } from '@/lib/dates'
 
 /** The week as an hour grid: plan blocks, enter appointments, see where the time went. */
@@ -16,6 +18,17 @@ export function CalendarView() {
   const { today, settings } = useData()
   const [offset, setOffset] = useState(0)
   const [adding, setAdding] = useState<{ start: number; end: number } | null>(null)
+  const [syncing, setSyncing] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const ui = useAppUI()
+  // Without a client id there is nothing to sync yet: the button then leads to the settings.
+  const sync = () => {
+    if (!settings.googleClientId) return ui.openSettings()
+    setSyncing('busy')
+    syncGoogle(settings.googleClientId, t('untitled')).then(
+      () => setSyncing('idle'),
+      () => setSyncing('failed'),
+    )
+  }
   const weekStart = addDays(startOfWeek(today, settings.weekStart), offset * 7)
   const days = rangeDays(weekStart, 7)
   const sameMonth = days[0].slice(0, 7) === days[6].slice(0, 7)
@@ -26,7 +39,7 @@ export function CalendarView() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[32rem] flex-col">
+    <div className="flex h-[calc(100vh-11rem)] min-h-[32rem] flex-col lg:h-[calc(100vh-5.5rem)]">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted">{t('week', { week: isoWeek(days[3]) })}</p>
@@ -42,7 +55,11 @@ export function CalendarView() {
           <IconButton label={t('next')} onClick={() => setOffset(offset + 1)}>
             <IconRight />
           </IconButton>
-          <Button variant="primary" size="sm" className="ml-2" onClick={addAtNextHour}>
+          <Button size="sm" className="ml-2" onClick={sync} disabled={syncing === 'busy'} title={syncing === 'failed' ? t('googleFailed') : t('googleHint')}>
+            <IconSync size={15} />
+            {syncing === 'busy' ? t('googleBusy') : syncing === 'failed' ? t('googleRetry') : 'Google'}
+          </Button>
+          <Button variant="primary" size="sm" onClick={addAtNextHour}>
             <IconPlus size={15} />
             {t('add')}
           </Button>

@@ -118,7 +118,7 @@ export function MenuItem({ children, onClick, active }: { children: ReactNode; o
   )
 }
 
-/** The coloured dot that stands for a mission. Grey when there is none. */
+/** The coloured dot that stands for a project. Grey when there is none. */
 export function Dot({ color, size = 8 }: { color?: string | null; size?: number }) {
   return <span aria-hidden="true" className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: color ?? 'var(--line-strong)' }} />
 }

@@ -6,22 +6,30 @@ import { useData } from '@/lib/data'
 import { parseQuickAdd } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { ISODate } from '@/lib/types'
-import { IconInsertBottom, IconInsertTop, IconPlus } from './icons'
+import { IconInsertBottom, IconInsertTop } from './icons'
 import { cx } from './ui'
 
-/** One line to add a task. "45m" or "1,5h" at the end sets the estimate, "#name" picks a mission. */
-export function QuickAdd({ plannedFor, missionId = null, showInsertToggle, placeholder, compact }: { plannedFor: ISODate | null; missionId?: string | null; showInsertToggle?: boolean; placeholder?: string; compact?: boolean }) {
-  const t = useTranslations('home')
-  const { missions, settings } = useData()
+/** One line to add a task. "45m" or "1,5h" at the end sets the estimate, "#name" picks a project. */
+export function QuickAdd({ plannedFor, projectId = null, showInsertToggle, placeholder, compact, primary }: { plannedFor: ISODate | null; projectId?: string | null; showInsertToggle?: boolean; placeholder?: string; compact?: boolean; /** The field the N key jumps to. */ primary?: boolean }) {
+  const t = useTranslations('day')
+  const { projects, projectById, settings, defaultSpace } = useData()
   const [text, setText] = useState('')
   const top = settings.insertAt === 'top'
 
   const submit = async () => {
-    const parsed = parseQuickAdd(text, missions.filter((m) => m.status !== 'achieved'))
+    const parsed = parseQuickAdd(text, projects.filter((p) => p.status === 'active'))
     if (!parsed.title) return
     setText('')
-    await repo.addTask({ title: parsed.title, plannedFor, missionId: parsed.missionId ?? missionId, estimateMin: parsed.estimateMin, at: showInsertToggle ? settings.insertAt : 'bottom' })
+    const project = projectById.get(parsed.projectId ?? projectId ?? '')
+    await repo.addTask({ title: parsed.title, plannedFor, projectId: project?.id ?? null, space: project?.space ?? defaultSpace, estimateMin: parsed.estimateMin, at: showInsertToggle ? settings.insertAt : 'bottom' })
   }
+
+  const toggle = (at: 'top' | 'bottom', label: string, Icon: typeof IconInsertTop) => (
+    <button type="button" aria-pressed={settings.insertAt === at} onClick={() => void repo.updateSettings({ insertAt: at })} title={t(at === 'top' ? 'insertTop' : 'insertBottom')} className={cx('inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs', top === (at === 'top') ? 'bg-surface-2 font-medium text-ink' : 'text-muted hover:text-ink')}>
+      <Icon size={13} />
+      {label}
+    </button>
+  )
 
   return (
     <form
@@ -29,29 +37,23 @@ export function QuickAdd({ plannedFor, missionId = null, showInsertToggle, place
         e.preventDefault()
         void submit()
       }}
-      className={cx('flex items-center gap-1 rounded-xl border border-dashed border-line-strong bg-transparent pl-3 pr-1.5 focus-within:border-solid focus-within:border-accent-ink focus-within:bg-surface', compact ? 'h-9' : 'h-12')}
+      className={cx('flex items-center gap-1 rounded-xl border border-dashed border-line-strong pr-1.5 pl-3.5 focus-within:border-solid focus-within:border-accent-ink focus-within:bg-surface', compact ? 'h-9' : 'h-11')}
     >
-      <IconPlus size={16} className="shrink-0 text-muted" />
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder ?? t('addPlaceholder')}
         aria-label={placeholder ?? t('addPlaceholder')}
-        data-quick-add={compact ? undefined : ''}
+        data-quick-add={primary ? '' : undefined}
         className={cx('min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted', compact && 'text-sm')}
         autoComplete="off"
         enterKeyHint="done"
       />
       {showInsertToggle && (
-        <button
-          type="button"
-          onClick={() => void repo.updateSettings({ insertAt: top ? 'bottom' : 'top' })}
-          aria-label={top ? t('insertTop') : t('insertBottom')}
-          title={top ? t('insertTop') : t('insertBottom')}
-          className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
-        >
-          {top ? <IconInsertTop size={16} /> : <IconInsertBottom size={16} />}
-        </button>
+        <span role="group" aria-label={t('insertWhere')} className="hidden shrink-0 items-center rounded-lg border border-line p-0.5 sm:flex">
+          {toggle('top', t('top'), IconInsertTop)}
+          {toggle('bottom', t('bottom'), IconInsertBottom)}
+        </span>
       )}
     </form>
   )

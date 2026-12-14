@@ -2,40 +2,49 @@
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Warm paper in the light theme, near black in the dark one, and a single warm accent.
-   --accent fills (buttons, the running timer) and always carries dark text;
-   --accent-ink is the same hue darkened or lightened until it passes AA as text. */
+/* Calm and quiet: greige paper in the light theme, warm near-black in the dark one, and a single
+   ochre accent. --accent fills (buttons, the running timer) and always carries dark text;
+   --accent-ink is the same hue shifted until it passes AA as text on the page. */
 :root {
-  --bg: #faf6ef;
-  --surface: #ffffff;
-  --surface-2: #f3ede3;
-  --line: #e7dfd2;
-  --line-strong: #cfc5b4;
-  --ink: #1f1b16;
-  --muted: #6b6257;
-  --accent: #f4a024;
-  --accent-soft: #fdecd0;
-  --accent-ink: #a34a07;
-  --on-accent: #1f1b16;
-  --danger: #b3261e;
-  --shadow: 0 1px 2px rgb(60 40 10 / 0.06), 0 8px 24px rgb(60 40 10 / 0.08);
+  --bg: #f7f6f1;
+  --surface: #fdfcf9;
+  --surface-2: #eeede5;
+  --sidebar: #efeee6;
+  /* Chart series: work and private. Checked for both themes against the surface (contrast, colour-blind separation). */
+  --series-work: #b8791f;
+  --series-private: #3b7fc9;
+  --timeline: #f4f1e9;
+  --line: #e0ded3;
+  --line-strong: #c9c6b8;
+  --ink: #22251f;
+  --muted: #686b60;
+  --accent: #e0a445;
+  --accent-soft: #f6e8cb;
+  --accent-ink: #8b5a12;
+  --on-accent: #22251f;
+  --danger: #a8322a;
+  --shadow: 0 1px 2px rgb(40 40 20 / 0.05), 0 10px 30px rgb(40 40 20 / 0.08);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #100f0d;
-  --surface: #191714;
-  --surface-2: #23201c;
-  --line: #2f2b25;
-  --line-strong: #4a443b;
-  --ink: #f3eee6;
-  --muted: #a59c8f;
-  --accent: #f5a524;
-  --accent-soft: #3a2a10;
-  --accent-ink: #f7b54e;
-  --on-accent: #1f1b16;
-  --danger: #f2877f;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+  --bg: #0f0f0e;
+  --surface: #171716;
+  --surface-2: #20201e;
+  --sidebar: #0a0a09;
+  --series-work: #c98a35;
+  --series-private: #4d8fd6;
+  --timeline: #1c1914;
+  --line: #2a2a27;
+  --line-strong: #44443e;
+  --ink: #f1efe9;
+  --muted: #9a988f;
+  --accent: #e3a94f;
+  --accent-soft: #33291a;
+  --accent-ink: #ecc27e;
+  --on-accent: #1c1a14;
+  --danger: #ef8f86;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
 
@@ -43,6 +52,8 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-sidebar: var(--sidebar);
+  --color-timeline: var(--timeline);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
@@ -67,6 +78,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 15px;
+  letter-spacing: -0.003em;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -99,7 +111,7 @@ button:disabled {
 .accent-serif {
   font-family: var(--font-serif);
   font-style: italic;
-  font-weight: 420;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 
@@ -109,7 +121,7 @@ dialog::backdrop {
 
 /* Appointments from outside are hatched so they read as "not mine to move". */
 .hatched {
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--ink) 9%, transparent) 6px 7px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 10%, transparent) 5px 6px);
 }
 
 /* ----- the tick moment: the circle fills, the check draws itself, a ring lets go ----- */

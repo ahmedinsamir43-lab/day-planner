@@ -12,7 +12,7 @@ import { Button, Dialog, Field, inputClass, Segmented } from './ui'
 export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; draft?: { start: number; end: number }; onClose: () => void }) {
   const t = useTranslations('block')
   const c = useTranslations('common')
-  const { tasks } = useData()
+  const { tasks, settings } = useData()
   const [from] = useState(() => block ?? draft ?? { start: Date.now(), end: Date.now() + 3_600_000 })
   const [title, setTitle] = useState(block?.title ?? '')
   const [type, setType] = useState<CalendarBlock['type']>(block?.type ?? 'planned')
@@ -30,10 +30,28 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
     if (!date || s === null || e === null || e <= s) return setError(true)
     const name = (linked?.title ?? title).trim()
     if (!name) return setError(true)
-    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e) }
+    // An appointment takes time in both halves of life; a planned block belongs to the one on screen.
+    const space = type === 'external' || settings.space === 'all' ? null : settings.space
+    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e), space: block ? block.space : space }
     if (block) await repo.updateBlock(block.id, data)
     else await repo.addBlock(data)
     onClose()
+  }
+
+  if (block?.source === 'google') {
+    return (
+      <Dialog title={block.title} onClose={onClose}>
+        <p className="tnum text-lg">
+          {start} – {end}
+        </p>
+        <p className="mt-3 text-sm text-muted">{t('fromGoogle')}</p>
+        <div className="mt-5 flex justify-end">
+          <Button variant="primary" onClick={onClose}>
+            {c('close')}
+          </Button>
+        </div>
+      </Dialog>
+    )
   }
 
   return (

@@ -8,10 +8,12 @@ export interface AppUI {
   /** The task the arrow keys are on; Space starts or stops its timer. */
   selectedId: string | null
   setSelectedId: (id: string | null) => void
-  /** Puts the cursor into the quick-add field, going to the home screen first if needed. */
+  /** Puts the cursor into the quick-add field, going to the day screen first if needed. */
   newTask: () => void
+  newProject: () => void
   openPalette: () => void
   openShortcuts: () => void
+  openSettings: () => void
 }
 
 export const AppUIContext = createContext<AppUI | null>(null)

@@ -1,5 +1,5 @@
-import { HomeView } from '@/views/home'
+import { DayView } from '@/views/day'
 
 export default function Page() {
-  return <HomeView />
+  return <DayView />
 }

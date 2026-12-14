@@ -1,13 +1,19 @@
 /* Pure rules and derived values over plain arrays. Nothing here touches the database or
    the clock: callers pass the rows and `now`, so every rule can be tested directly. */
 import { addDays, dayEnd, dayStart, minutesOfDay, toISO } from './dates'
-import type { CalendarBlock, ISODate, Mission, Task, TimeEntry } from './types'
+import type { CalendarBlock, ISODate, Project, Space, Task, TimeEntry } from './types'
 
 export const BACKLOG = 'backlog'
-/** A list a task lives in: a day, or the backlog. */
+/** A list a task lives in: a day, or the inbox of tasks without a day. */
 export type ListKey = ISODate | typeof BACKLOG
 export const listKey = (t: Task): ListKey => t.plannedFor ?? BACKLOG
 export const dateOfKey = (k: ListKey): ISODate | null => (k === BACKLOG ? null : k)
+
+/** Keeps what belongs to the space on screen. Things without a space show in both. */
+export const inSpace =
+  (space: Space | 'all') =>
+  (x: { space: Space | null }): boolean =>
+    space === 'all' || x.space === null || x.space === space
 
 /* ---------- task lists ---------- */
 
@@ -61,11 +67,11 @@ export function rolloverPatches(tasks: Task[], today: ISODate): TaskPatch[] {
   return patches
 }
 
-/** Reads a trailing duration ("45m", "1,5h", "90 min") and "#mission" out of a quick-add line. */
-export function parseQuickAdd(text: string, missions: Mission[]): { title: string; estimateMin: number | null; missionId: string | null } {
+/** Reads a trailing duration ("45m", "1,5h", "90 min") and "#project" out of a quick-add line. */
+export function parseQuickAdd(text: string, projects: Project[]): { title: string; estimateMin: number | null; projectId: string | null } {
   let rest = text.trim()
   let estimateMin: number | null = null
-  let missionId: string | null = null
+  let projectId: string | null = null
   for (let i = 0; i < 2; i++) {
     const dur = /(?:^|\s)(\d+(?:[.,]\d+)?)\s?(h|std|m|min)$/i.exec(rest)
     if (dur && estimateMin === null) {
@@ -76,18 +82,18 @@ export function parseQuickAdd(text: string, missions: Mission[]): { title: strin
       continue
     }
     const tag = /(?:^|\s)#(\S+)$/.exec(rest)
-    if (tag && missionId === null) {
+    if (tag && projectId === null) {
       const q = tag[1].toLowerCase()
-      const mission = missions.find((m) => m.title.toLowerCase().replace(/\s+/g, '').startsWith(q))
-      if (mission) {
-        missionId = mission.id
+      const project = projects.find((m) => m.title.toLowerCase().replace(/\s+/g, '').startsWith(q))
+      if (project) {
+        projectId = project.id
         rest = rest.slice(0, tag.index).trim()
         continue
       }
     }
     break
   }
-  return { title: rest, estimateMin, missionId }
+  return { title: rest, estimateMin, projectId }
 }
 
 /** The one task the focus screen shows: the task with the running timer, else the task the
@@ -119,24 +125,23 @@ export function overlapMs(e: TimeEntry, from: number, to: number, now: number): 
 export interface TimeSplit {
   /** All tracked time in the range. */
   total: number
-  /** The part tracked on tasks that belong to a mission. */
-  mission: number
-  byMission: Map<string, number>
+  /** The part tracked on tasks that belong to a project. */
+  project: number
+  byProject: Map<string, number>
 }
 
-/** Tracked time between two instants, split into mission time and the rest.
-    Mission hours are the time entries of tasks that have a mission; nothing else counts. */
+/** Tracked time between two instants, in total and per project. */
 export function timeSplit(entries: TimeEntry[], tasks: Task[], from: number, to: number, now: number): TimeSplit {
-  const missionOf = new Map(tasks.map((t) => [t.id, t.missionId]))
-  const split: TimeSplit = { total: 0, mission: 0, byMission: new Map() }
+  const projectOf = new Map(tasks.map((t) => [t.id, t.projectId]))
+  const split: TimeSplit = { total: 0, project: 0, byProject: new Map() }
   for (const e of entries) {
     const ms = overlapMs(e, from, to, now)
     if (ms <= 0) continue
     split.total += ms
-    const missionId = missionOf.get(e.taskId)
-    if (!missionId) continue
-    split.mission += ms
-    split.byMission.set(missionId, (split.byMission.get(missionId) ?? 0) + ms)
+    const projectId = projectOf.get(e.taskId)
+    if (!projectId) continue
+    split.project += ms
+    split.byProject.set(projectId, (split.byProject.get(projectId) ?? 0) + ms)
   }
   return split
 }
@@ -216,4 +221,79 @@ export function blocksOfDay(blocks: CalendarBlock[], day: ISODate): Placed<Calen
     if (c) spans.push({ item: b, ...c })
   }
   return layoutSpans(spans)
+}
+
+/* ---------- timeboxing ---------- */
+
+export interface Slot {
+  taskId: string
+  startMin: number
+  endMin: number
+}
+
+const DEFAULT_BOX_MIN = 30
+
+/** Gives the open tasks of a day a time, in list order, in the gaps the day still has.
+    A task that already has a block that day keeps it; one that fits nowhere before `toMin` is left out. */
+export function autoPlan(tasks: Task[], blocks: CalendarBlock[], day: ISODate, fromMin: number, toMin: number): Slot[] {
+  const busy: Array<{ startMin: number; endMin: number }> = []
+  const boxed = new Set<string>()
+  for (const b of blocks) {
+    const c = clipToDay(b.start, b.end, day)
+    if (!c) continue
+    busy.push(c)
+    if (b.taskId) boxed.add(b.taskId)
+  }
+  busy.sort((a, b) => a.startMin - b.startMin)
+  const out: Slot[] = []
+  for (const t of openTasksOf(tasks, day)) {
+    if (boxed.has(t.id)) continue
+    const length = t.estimateMin ?? DEFAULT_BOX_MIN
+    let start = Math.ceil(fromMin / 15) * 15
+    for (const b of busy) {
+      if (b.endMin <= start) continue
+      if (b.startMin >= start + length) break
+      start = Math.ceil(b.endMin / 15) * 15
+    }
+    if (start + length > toMin) continue
+    const slot = { taskId: t.id, startMin: start, endMin: start + length }
+    out.push(slot)
+    busy.push(slot)
+    busy.sort((a, b) => a.startMin - b.startMin)
+  }
+  return out
+}
+
+/* ---------- review ---------- */
+
+export interface DayReview {
+  day: ISODate
+  /** Tracked time on tasks of each space, in ms. */
+  work: number
+  private: number
+  /** Tasks ticked off on that day. */
+  done: Task[]
+}
+
+/** What happened on each of the given days: tracked time per space and the tasks finished. */
+export function reviewDays(tasks: Task[], entries: TimeEntry[], days: ISODate[], now: number): DayReview[] {
+  const spaceOf = new Map(tasks.map((t) => [t.id, t.space]))
+  return days.map((day) => {
+    const from = dayStart(day)
+    const to = dayEnd(day)
+    const out: DayReview = { day, work: 0, private: 0, done: [] }
+    for (const e of entries) {
+      const space = spaceOf.get(e.taskId)
+      if (space) out[space] += overlapMs(e, from, to, now)
+    }
+    out.done = tasks.filter((t) => t.status === 'done' && t.doneAt !== null && t.doneAt >= from && t.doneAt < to).sort((a, b) => (a.doneAt ?? 0) - (b.doneAt ?? 0))
+    return out
+  })
+}
+
+/** Round axis steps for a value in hours: at most four steps above zero, ending at or above `max`. */
+export function hourTicks(maxHours: number): number[] {
+  const step = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12].find((s) => s * 4 >= maxHours) ?? 24
+  const count = Math.max(1, Math.ceil(maxHours / step))
+  return Array.from({ length: count + 1 }, (_, i) => i * step)
 }

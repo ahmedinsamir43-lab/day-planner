@@ -4,24 +4,24 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { IconPlus } from '@/components/icons'
-import { MissionDialog } from '@/components/mission-dialog'
+import { ProjectDialog } from '@/components/project-dialog'
 import { Button, cx } from '@/components/ui'
 import { useData, useNow } from '@/lib/data'
 import { addDays, dayEnd, dayStart, fmtHours, startOfWeek } from '@/lib/dates'
 import { timeSplit } from '@/lib/logic'
 
-export function MissionsView() {
-  const t = useTranslations('missions')
+export function ProjectsView() {
+  const t = useTranslations('projects')
   const locale = useLocale()
-  const { missions, tasks, entries, today, settings } = useData()
+  const { projects, tasks, entries, today, settings } = useData()
   const now = useNow(10_000)
   const [creating, setCreating] = useState(false)
 
   const weekStart = startOfWeek(today, settings.weekStart)
-  const total = timeSplit(entries, tasks, 0, Number.MAX_SAFE_INTEGER, now).byMission
-  const week = timeSplit(entries, tasks, dayStart(weekStart), dayEnd(addDays(weekStart, 6)), now).byMission
-  const order = { active: 0, paused: 1, achieved: 2 }
-  const sorted = [...missions].sort((a, b) => order[a.status] - order[b.status] || a.createdAt - b.createdAt)
+  const total = timeSplit(entries, tasks, 0, Number.MAX_SAFE_INTEGER, now).byProject
+  const week = timeSplit(entries, tasks, dayStart(weekStart), dayEnd(addDays(weekStart, 6)), now).byProject
+  const order = { active: 0, paused: 1, done: 2 }
+  const sorted = [...projects].sort((a, b) => order[a.status] - order[b.status] || a.createdAt - b.createdAt)
 
   return (
     <div>
@@ -47,14 +47,13 @@ export function MissionsView() {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {sorted.map((m) => {
-            const own = tasks.filter((x) => x.missionId === m.id)
+            const own = tasks.filter((x) => x.projectId === m.id)
             const doneCount = own.filter((x) => x.status === 'done').length
             const ms = total.get(m.id) ?? 0
-            const pct = m.targetHours ? Math.min(100, Math.round((ms / (m.targetHours * 3_600_000)) * 100)) : null
             return (
               <li key={m.id} className={cx('relative overflow-hidden rounded-2xl border border-line bg-surface', m.status !== 'active' && 'opacity-75')}>
                 <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ background: m.color }} />
-                <Link href={`/app/mission/?id=${m.id}`} className="block h-full p-5 pl-6">
+                <Link href={`/app/project/?id=${m.id}`} className="block h-full p-5 pl-6">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="text-lg leading-snug font-semibold">{m.title}</h2>
                     {m.status !== 'active' && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-muted">{t(`status.${m.status}`)}</span>}
@@ -77,14 +76,6 @@ export function MissionsView() {
                       <dt className="text-xs text-muted">{t('tasksDone')}</dt>
                     </div>
                   </dl>
-                  {pct !== null && (
-                    <div className="mt-4">
-                      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('targetProgress')} className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: m.color }} />
-                      </div>
-                      <p className="tnum mt-1 text-xs text-muted">{t('targetOf', { pct, hours: m.targetHours ?? 0 })}</p>
-                    </div>
-                  )}
                 </Link>
               </li>
             )
@@ -92,7 +83,7 @@ export function MissionsView() {
         </ul>
       )}
 
-      {creating && <MissionDialog onClose={() => setCreating(false)} />}
+      {creating && <ProjectDialog onClose={() => setCreating(false)} />}
     </div>
   )
 }

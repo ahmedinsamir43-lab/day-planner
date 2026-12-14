@@ -15,8 +15,8 @@ import { repo } from '@/lib/repo'
 import type { ISODate, Task } from '@/lib/types'
 
 const NONE = 'none'
-/** Drop targets: a day ("2026-12-14") or the backlog of a mission ("backlog:<mission id | none>"). */
-const backlogId = (missionId: string | null) => `backlog:${missionId ?? NONE}`
+/** Drop targets: a day ("2026-12-14") or the backlog of a project ("backlog:<project id | none>"). */
+const backlogId = (projectId: string | null) => `backlog:${projectId ?? NONE}`
 
 /** Under the pointer a task card beats the list around it; between lists the nearest list wins. */
 const collision: CollisionDetection = (args) => {
@@ -35,12 +35,12 @@ function DropList({ id, children, className }: { id: string; children: ReactNode
   )
 }
 
-/** The coming days side by side, and below them what is not planned yet, per mission. */
+/** The coming days side by side, and below them what is not planned yet, per project. */
 export function PlanView() {
   const t = useTranslations('plan')
   const c = useTranslations('common')
   const locale = useLocale()
-  const { today, tasks, entries, missions, missionById } = useData()
+  const { today, tasks, entries, projects, projectById } = useData()
   const ui = useAppUI()
   const now = useNow()
   const [dragId, setDragId] = useState<string | null>(null)
@@ -48,7 +48,7 @@ export function PlanView() {
   const tracked = trackedByTask(entries, now)
   const runningId = runningEntry(entries)?.taskId
   const backlog = openTasksOf(tasks, BACKLOG)
-  const groups: Array<{ id: string | null; title: string; color: string | null }> = [...missions.filter((m) => m.status !== 'achieved').map((m) => ({ id: m.id, title: m.title, color: m.color })), { id: null, title: c('noMission'), color: null }]
+  const groups: Array<{ id: string | null; title: string; color: string | null }> = [...projects.filter((m) => m.status !== 'done').map((m) => ({ id: m.id, title: m.title, color: m.color })), { id: null, title: c('noProject'), color: null }]
   const dragTask = dragId ? tasks.find((x) => x.id === dragId) : undefined
 
   const sensors = useSensors(
@@ -65,20 +65,17 @@ export function PlanView() {
     if (!task || !target) return
     const overTask = over.data.current?.type === 'task' ? String(over.id) : null
     if (target.startsWith('backlog:')) {
-      const missionId = target === backlogId(null) ? null : target.slice('backlog:'.length)
-      const index = overTask ? backlog.findIndex((x) => x.id === overTask) : backlog.length
+      const projectId = target === backlogId(null) ? null : target.slice('backlog:'.length)
       void (async () => {
-        if (task.missionId !== missionId) await repo.updateTask(task.id, { missionId })
-        await repo.moveTask(task.id, BACKLOG, index === -1 ? backlog.length : index)
+        if (task.projectId !== projectId) await repo.updateTask(task.id, { projectId })
+        await repo.moveTaskOver(task.id, BACKLOG, overTask)
       })()
       return
     }
-    const list = openTasksOf(tasks, target)
-    const index = overTask ? list.findIndex((x) => x.id === overTask) : list.length
-    void repo.moveTask(task.id, target, index === -1 ? list.length : index)
+    void repo.moveTaskOver(task.id, target, overTask)
   }
 
-  const card = (task: Task) => ({ task, mission: task.missionId ? missionById.get(task.missionId) : undefined, trackedMs: tracked.get(task.id) ?? 0, running: runningId === task.id, selected: ui.selectedId === task.id })
+  const card = (task: Task) => ({ task, project: task.projectId ? projectById.get(task.projectId) : undefined, trackedMs: tracked.get(task.id) ?? 0, running: runningId === task.id, selected: ui.selectedId === task.id })
 
   const column = (day: ISODate, i: number) => {
     const open = openTasksOf(tasks, day)
@@ -119,22 +116,24 @@ export function PlanView() {
   return (
     <div>
       <header className="mb-6">
-        <h1 className="text-4xl font-semibold tracking-tight">{t('title')}</h1>
+        <h1 className="text-4xl font-semibold tracking-tight lg:text-5xl">
+          <span className="accent-serif text-accent-ink">{t('titleAccent')}</span> {t('title')}
+        </h1>
         <p className="mt-2 max-w-2xl text-muted">{t('intro')}</p>
       </header>
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:-mx-8 lg:px-8">
+        <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
           <div className="flex gap-4">{days.map(column)}</div>
         </div>
 
         <section aria-labelledby="backlog-title" className="mt-8">
           <h2 id="backlog-title" className="text-lg font-semibold">
-            {t('backlog')}
+            {t('inbox')}
           </h2>
-          <p className="mt-1 mb-4 text-sm text-muted">{t('backlogHint')}</p>
+          <p className="mt-1 mb-4 text-sm text-muted">{t('inboxHint')}</p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {groups.map((g) => {
-              const list = backlog.filter((x) => x.missionId === g.id)
+              const list = backlog.filter((x) => x.projectId === g.id)
               return (
                 <DropList key={g.id ?? NONE} id={backlogId(g.id)} className="border border-line bg-surface p-3">
                   <h3 className="mb-2 flex items-center gap-2 px-1 text-sm font-semibold">
@@ -145,12 +144,12 @@ export function PlanView() {
                   <SortableContext items={list.map((x) => x.id)} strategy={verticalListSortingStrategy}>
                     <ul className="space-y-2">
                       {list.map((task) => (
-                        <SortableTaskCard key={task.id} listKey={backlogId(g.id)} compact {...card(task)} mission={undefined} />
+                        <SortableTaskCard key={task.id} listKey={backlogId(g.id)} compact {...card(task)} project={undefined} />
                       ))}
                     </ul>
                   </SortableContext>
                   <div className="mt-2">
-                    <QuickAdd plannedFor={null} missionId={g.id} compact placeholder={t('add')} />
+                    <QuickAdd plannedFor={null} projectId={g.id} compact placeholder={t('add')} />
                   </div>
                 </DropList>
               )

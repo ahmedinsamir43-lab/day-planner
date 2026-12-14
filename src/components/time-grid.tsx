@@ -4,7 +4,7 @@ import { useDroppable } from '@dnd-kit/core'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useData, useNow } from '@/lib/data'
-import { atMinutes, dayOfMonth, dayStart, fmtClock, fmtTime, minutesOfDay, toISO, weekdayShort } from '@/lib/dates'
+import { atMinutes, dayOfMonth, dayStart, fmtClock, fmtHours, fmtMinutes, fmtTime, minutesOfDay, toISO, weekdayShort } from '@/lib/dates'
 import { blocksOfDay, clipToDay, daySplit } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { CalendarBlock, ISODate } from '@/lib/types'
@@ -33,13 +33,13 @@ function DropColumn({ day, children, className }: { day: ISODate; children: Reac
   )
 }
 
-/** The hour grid of one or more days: planned blocks in mission colour, appointments from
+/** The hour grid of one or more days: planned blocks in project colour, appointments from
     outside hatched, tracked time as a narrow strip, and a line for the current time.
     Blocks are drawn, moved and resized with the mouse; every change is also possible in the dialog. */
 export function TimeGrid({ days, hourHeight = 48, header, droppable, className }: { days: ISODate[]; hourHeight?: number; header?: boolean; droppable?: boolean; className?: string }) {
   const t = useTranslations('block')
   const locale = useLocale()
-  const { blocks, entries, tasks, missionById, today } = useData()
+  const { blocks, entries, allTasks: tasks, projectById, today } = useData()
   const now = useNow(30_000)
   const scroller = useRef<HTMLDivElement>(null)
   const cols = useRef<HTMLDivElement>(null)
@@ -48,6 +48,10 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
   const [editing, setEditing] = useState<Editing>(null)
   const px = (min: number) => (min / 60) * hourHeight
   const taskById = new Map(tasks.map((x) => [x.id, x]))
+  const tracked = (day: ISODate) => {
+    const ms = daySplit(entries, tasks, day, now).total
+    return ms >= 60_000 ? `${fmtHours(ms, locale)} h` : ''
+  }
 
   // Open at a useful hour: a little before now, or the start of a working day.
   useEffect(() => {
@@ -71,6 +75,8 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
     if (el) {
       const block = blocks.find((b) => b.id === el.dataset.blockId)
       if (!block) return
+      // Blocks from Google are replaced on every sync, so moving them here would not last.
+      if (block.source === 'google') return setEditing({ block })
       if (target.closest('[data-resize]')) setDrag({ mode: 'resize', id: block.id, start: block.start, end: block.end, ...base })
       else setDrag({ mode: 'move', id: block.id, grab: min - (block.start - dayStart(day)) / MIN_MS, start: block.start, end: block.end, ...base })
     } else {
@@ -137,7 +143,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
       <>
         {strips.map(({ e, startMin, endMin }) => {
           const task = taskById.get(e.taskId)
-          const color = task?.missionId ? missionById.get(task.missionId)?.color : undefined
+          const color = task?.projectId ? projectById.get(task.projectId)?.color : undefined
           return (
             <div
               key={e.id}
@@ -150,7 +156,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
         {blocksOfDay(shown, day).map(({ item: b, startMin, endMin, col, cols: n }) => {
           const task = b.taskId ? taskById.get(b.taskId) : undefined
           const external = b.type === 'external'
-          const color = external ? 'var(--line-strong)' : ((task?.missionId ? missionById.get(task.missionId)?.color : undefined) ?? 'var(--muted)')
+          const color = external ? 'var(--line-strong)' : ((task?.projectId ? projectById.get(task.projectId)?.color : undefined) ?? 'var(--muted)')
           const height = Math.max(px(SNAP) - 2, px(endMin - startMin) - 2)
           const done = task?.status === 'done'
           return (
@@ -167,23 +173,23 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
                   setEditing({ block: b })
                 }
               }}
-              className={cx('absolute cursor-grab overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-xs leading-tight select-none', external && 'hatched', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop', done && 'opacity-60')}
+              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', external && 'hatched', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop', done && 'opacity-60')}
               style={{
                 top: px(startMin) + 1,
                 height,
                 left: `calc(10px + ${col / n} * (100% - 14px))`,
                 width: `calc((100% - 14px) / ${n} - 2px)`,
                 borderColor: color,
-                background: external ? 'var(--surface-2)' : `color-mix(in srgb, ${color} 20%, var(--surface))`,
+                background: external ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} 24%, var(--surface))`,
               }}
             >
               <div className={cx('truncate font-medium', done && 'line-through')}>{task?.title ?? b.title}</div>
               {height > 30 && (
-                <div className="tnum text-muted">
-                  {fmtTime(startMin)}–{fmtTime(endMin)}
+                <div className="tnum mt-0.5 text-muted">
+                  {fmtTime(startMin)} · {fmtMinutes(endMin - startMin)}
                 </div>
               )}
-              <div data-resize className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />
+              {b.source !== 'google' && <div data-resize className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
             </div>
           )
         })}
@@ -205,6 +211,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
   }
 
   const columnClass = 'relative min-w-0 flex-1 border-l border-line transition-colors'
+  const lineColor = 'color-mix(in srgb, var(--line) 70%, transparent)'
 
   return (
     <div className={cx('flex min-h-0 flex-col', className)}>
@@ -215,7 +222,9 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
               <p className={cx('text-xs', day === today ? 'font-semibold text-accent-ink' : 'text-muted')}>{weekdayShort(day, locale)}</p>
               <p className="flex items-baseline justify-between gap-2">
                 <span className={cx('tnum text-xl font-semibold', day === today && 'text-accent-ink')}>{dayOfMonth(day)}</span>
-                <span className="tnum truncate text-xs text-muted">{fmtClock(daySplit(entries, tasks, day, now).total).replace(/:\d\d$/, '')} h</span>
+                <span className="tnum truncate text-xs text-muted" title={t('trackedThatDay')}>
+                  {tracked(day)}
+                </span>
               </p>
             </div>
           ))}
@@ -233,7 +242,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
           <div
             ref={cols}
             className="relative flex flex-1 touch-pan-y"
-            style={{ backgroundImage: 'linear-gradient(to bottom, var(--line) 1px, transparent 1px)', backgroundSize: `100% ${hourHeight}px` }}
+            style={{ backgroundColor: 'var(--timeline)', backgroundImage: `linear-gradient(to bottom, ${lineColor} 1px, transparent 1px)`, backgroundSize: `100% ${hourHeight}px` }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}

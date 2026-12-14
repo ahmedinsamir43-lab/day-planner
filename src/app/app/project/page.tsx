@@ -1,10 +1,10 @@
 import { Suspense } from 'react'
-import { MissionDetailView } from '@/views/mission-detail'
+import { ProjectDetailView } from '@/views/project-detail'
 
 export default function Page() {
   return (
     <Suspense>
-      <MissionDetailView />
+      <ProjectDetailView />
     </Suspense>
   )
 }

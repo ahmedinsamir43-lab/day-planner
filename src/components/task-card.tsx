@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from 'react'
 import { fmtClock, fmtMinutes } from '@/lib/dates'
 import { repo } from '@/lib/repo'
-import type { Mission, Task } from '@/lib/types'
+import type { Project, Task } from '@/lib/types'
 import { useAppUI } from './app-ui'
 import { IconGrip, IconPause, IconPlay } from './icons'
 import { cx, Dot } from './ui'
@@ -30,9 +30,9 @@ export function CheckButton({ task, onCompleting }: { task: Task; onCompleting?:
     }, COMPLETE_MS)
   }
   return (
-    <button type="button" role="checkbox" aria-checked={done} aria-label={done ? t('reopen') : t('complete')} title={done ? t('reopen') : t('complete')} onClick={toggle} className="relative grid size-8 shrink-0 place-items-center rounded-full">
+    <button type="button" role="checkbox" aria-checked={done} aria-label={done ? t('reopen') : t('complete')} title={done ? t('reopen') : t('complete')} onClick={toggle} className="relative -m-1 grid size-8 shrink-0 place-items-center rounded-full">
       <span className="check-ring pointer-events-none absolute size-5 rounded-full border-2 border-accent opacity-0" />
-      <span className="check-circle grid size-5 place-items-center rounded-full border-[1.5px] border-line-strong bg-surface [.is-completing_&]:border-accent [.is-completing_&]:bg-accent [.is-done_&]:border-accent [.is-done_&]:bg-accent">
+      <span className="check-circle grid size-5 place-items-center rounded-full border-[1.5px] border-line-strong [.is-completing_&]:border-accent [.is-completing_&]:bg-accent [.is-done_&]:border-accent [.is-done_&]:bg-accent">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path className="check-mark" d="M2.5 6.3 5 8.7l4.5-5.2" stroke="var(--on-accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -43,25 +43,25 @@ export function CheckButton({ task, onCompleting }: { task: Task; onCompleting?:
 
 interface CardProps {
   task: Task
-  mission?: Mission
+  project?: Project
   trackedMs: number
   running: boolean
   selected?: boolean
-  /** Narrow variant for the columns of the plan screen. */
+  /** Narrow variant for columns and side panels. */
   compact?: boolean
-  /** Small text next to the title, e.g. the day the task is planned for. */
+  /** Small text in the second line, e.g. the time a task is boxed for or the day it is planned. */
   note?: string
   /** Rendered inside the drag overlay: looks lifted, takes no input. */
   overlay?: boolean
   rootRef?: Ref<HTMLLIElement>
   style?: CSSProperties
-  rootProps?: HTMLAttributes<HTMLLIElement>
   handleRef?: Ref<HTMLButtonElement>
   handleProps?: HTMLAttributes<HTMLButtonElement>
   dragging?: boolean
 }
 
-export function TaskCard({ task, mission, trackedMs, running, selected, compact, note, overlay, rootRef, style, rootProps, handleRef, handleProps, dragging }: CardProps) {
+/** A task: the title on the first line; below it the tick box, its project, the time and the timer. */
+export function TaskCard({ task, project, trackedMs, running, selected, compact, note, overlay, rootRef, style, handleRef, handleProps, dragging }: CardProps) {
   const t = useTranslations('task')
   const ui = useAppUI()
   const [completing, setCompleting] = useState(false)
@@ -74,58 +74,57 @@ export function TaskCard({ task, mission, trackedMs, running, selected, compact,
       data-task-id={task.id}
       aria-current={selected ? 'true' : undefined}
       className={cx(
-        'group relative flex items-center gap-1.5 overflow-hidden rounded-xl border py-1.5 pl-3 pr-1.5 transition-[border-color,background-color,box-shadow,opacity]',
+        'group relative overflow-hidden rounded-xl border transition-[border-color,background-color,box-shadow,opacity]',
+        compact ? 'py-2 pr-1.5 pl-3.5' : 'py-2.5 pr-2 pl-4',
         running ? 'border-accent bg-accent-soft' : selected ? 'border-line-strong bg-surface' : 'border-line bg-surface',
         selected && 'shadow-[0_0_0_3px_var(--accent-soft)]',
-        done && !completing && 'opacity-60',
+        done && !completing && 'opacity-55',
         done && 'is-done',
         completing && 'is-completing',
         dragging && 'opacity-30',
         overlay && 'shadow-pop',
       )}
-      {...rootProps}
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: mission?.color ?? 'var(--line-strong)' }} />
-      <CheckButton task={task} onCompleting={setCompleting} />
-      <button type="button" onClick={() => ui.editTask(task.id)} title={t('edit')} className={cx('min-w-0 flex-1 rounded py-1 text-left', compact ? 'text-sm leading-snug' : 'truncate')}>
-        <span className="strike">{task.title}</span>
-        {compact && mission && (
-          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-            <Dot color={mission.color} size={6} />
-            <span className="truncate">{mission.title}</span>
+      <span aria-hidden="true" className="absolute inset-y-2 left-1 w-[3px] rounded-full" style={{ background: project?.color ?? 'var(--line-strong)' }} />
+      <div className="flex items-start gap-1">
+        <button type="button" onClick={() => ui.editTask(task.id)} title={t('edit')} className={cx('min-w-0 flex-1 rounded text-left font-medium', compact ? 'text-sm leading-snug' : 'leading-snug')}>
+          <span className="strike">{task.title}</span>
+        </button>
+        {!done && (
+          <button type="button" ref={handleRef} aria-label={t('drag')} title={t('drag')} className="-my-0.5 grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded text-line-strong hover:text-muted active:cursor-grabbing" {...handleProps}>
+            <IconGrip size={16} />
+          </button>
+        )}
+      </div>
+      <div className={cx('flex min-h-7 items-center gap-2', compact ? 'mt-1' : 'mt-1.5')}>
+        <CheckButton task={task} onCompleting={setCompleting} />
+        {project && (
+          <span className={cx('inline-flex min-w-0 shrink items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-xs text-muted', compact ? 'max-w-28' : 'max-w-48')}>
+            <Dot color={project.color} size={6} />
+            <span className="truncate">{project.title}</span>
           </span>
         )}
-      </button>
-      {note && <span className="shrink-0 text-xs text-muted">{note}</span>}
-      {!compact && mission && (
-        <span className="hidden max-w-44 items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-xs text-muted sm:inline-flex">
-          <Dot color={mission.color} size={6} />
-          <span className="truncate">{mission.title}</span>
-        </span>
-      )}
-      {!compact && task.estimateMin !== null && !showTime && <span className="tnum hidden text-xs text-muted sm:inline">{fmtMinutes(task.estimateMin)}</span>}
-      {showTime && (
-        <span role="timer" aria-label={t('tracked')} className={cx('tnum min-w-12 text-right text-sm', running ? 'font-semibold text-ink' : 'text-muted')}>
-          {fmtClock(trackedMs)}
-        </span>
-      )}
-      {!done && (
-        <button
-          type="button"
-          onClick={() => void repo.toggleTimer(task.id)}
-          aria-label={running ? t('pause') : t('start')}
-          title={running ? t('pause') : t('start')}
-          aria-pressed={running}
-          className={cx('grid size-8 shrink-0 place-items-center rounded-full transition-colors', running ? 'bg-accent text-on-accent' : 'text-muted hover:bg-surface-2 hover:text-ink')}
-        >
-          {running ? <IconPause size={16} /> : <IconPlay size={16} />}
-        </button>
-      )}
-      {!done && (
-        <button type="button" ref={handleRef} aria-label={t('drag')} title={t('drag')} className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded text-line-strong hover:text-muted active:cursor-grabbing" {...handleProps}>
-          <IconGrip size={16} />
-        </button>
-      )}
+        {note && <span className="tnum shrink-0 text-xs whitespace-nowrap text-muted">{note}</span>}
+        {showTime ? (
+          <span role="timer" aria-label={t('tracked')} className={cx('tnum shrink-0 text-sm', running ? 'font-semibold text-ink' : 'text-muted')}>
+            {fmtClock(trackedMs)}
+          </span>
+        ) : (
+          task.estimateMin !== null && <span className="tnum shrink-0 text-xs whitespace-nowrap text-muted">{fmtMinutes(task.estimateMin)}</span>
+        )}
+        {!done && (
+          <button
+            type="button"
+            onClick={() => void repo.toggleTimer(task.id)}
+            aria-label={running ? t('pause') : t('start')}
+            title={running ? t('pause') : t('start')}
+            aria-pressed={running}
+            className={cx('grid size-7 shrink-0 place-items-center rounded-full transition-colors', running ? 'bg-accent text-on-accent' : 'text-muted hover:bg-surface-2 hover:text-ink')}
+          >
+            {running ? <IconPause size={14} /> : <IconPlay size={14} />}
+          </button>
+        )}
+      </div>
     </li>
   )
 }

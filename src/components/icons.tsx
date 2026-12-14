@@ -4,23 +4,29 @@ type P = { size?: number; className?: string }
 
 function Svg({ children, size = 18, className }: P & { children: ReactNode }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
       {children}
     </svg>
   )
 }
 
-/** The Kompass mark: a dial with a needle that points up and to the right. */
-export function Logo({ size = 24 }: { size?: number }) {
+/** The name, set in type. There is no symbol on purpose. */
+export function Wordmark({ className }: { className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M21.5 10.5 18 18l-7.5 3.5L14 14z" fill="var(--accent)" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <circle cx="16" cy="16" r="1.3" fill="currentColor" />
-    </svg>
+    <span className={className}>
+      <span className="font-semibold tracking-tight">day</span>
+      <span className="accent-serif text-[1.08em]">planner</span>
+    </span>
   )
 }
 
+export const IconToday = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="3.6" /><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6" /></Svg>
+export const IconPlan = (p: P) => <Svg {...p}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.2 4.5v15M14.8 4.5v15" /></Svg>
+export const IconCalendar = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></Svg>
+export const IconFocus = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></Svg>
+export const IconReview = (p: P) => <Svg {...p}><path d="M5 20V11M12 20V4M19 20v-6" /></Svg>
+export const IconProjects = (p: P) => <Svg {...p}><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></Svg>
+export const IconInbox = (p: P) => <Svg {...p}><path d="M4 13.5 6.5 5h11L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z" /><path d="M4 13.5h4.5l1 2.5h5l1-2.5H20" /></Svg>
 export const IconPlus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>
 export const IconPlay = (p: P) => <Svg {...p}><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></Svg>
 export const IconPause = (p: P) => <Svg {...p}><path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth="2.4" /></Svg>
@@ -28,12 +34,13 @@ export const IconLeft = (p: P) => <Svg {...p}><path d="M14.5 6l-6 6 6 6" /></Svg
 export const IconRight = (p: P) => <Svg {...p}><path d="M9.5 6l6 6-6 6" /></Svg>
 export const IconClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>
 export const IconTrash = (p: P) => <Svg {...p}><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5" /></Svg>
-export const IconGrip = (p: P) => <Svg {...p}><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="2.6" /></Svg>
-export const IconFilter = (p: P) => <Svg {...p}><path d="M4 6h16M7 12h10M10 18h4" /></Svg>
+export const IconGrip = (p: P) => <Svg {...p}><path d="M6 9h12M6 15h12" /></Svg>
+export const IconFilter = (p: P) => <Svg {...p}><path d="M4.5 5.5h15l-5.8 7v5.5l-3.4 1.5v-7z" /></Svg>
 export const IconInsertTop = (p: P) => <Svg {...p}><path d="M5 5h14M12 20V10M7.5 14.5 12 10l4.5 4.5" /></Svg>
 export const IconInsertBottom = (p: P) => <Svg {...p}><path d="M5 19h14M12 4v10M7.5 9.5 12 14l4.5-4.5" /></Svg>
 export const IconSettings = (p: P) => <Svg {...p}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></Svg>
 export const IconSearch = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></Svg>
 export const IconCheck = (p: P) => <Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-export const IconArrow = (p: P) => <Svg {...p}><path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" /></Svg>
-export const IconFocus = (p: P) => <Svg {...p}><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" /></Svg>
+export const IconKeyboard = (p: P) => <Svg {...p}><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8" /></Svg>
+export const IconImage = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m5 17 4.5-4 3 2.5 3-3L20 16" /></Svg>
+export const IconSync = (p: P) => <Svg {...p}><path d="M4.5 12a7.5 7.5 0 0 1 13-5l2 2M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5l-2-2M4.5 19.5V15H9" /></Svg>

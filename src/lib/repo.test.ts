@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { KompassDB, readSettings } from './db'
+import { PlannerDB, readSettings } from './db'
 import { BACKLOG, openTasksOf } from './logic'
 import { makeRepo } from './repo'
 
@@ -8,45 +8,45 @@ const MON = '2026-12-14'
 const T0 = new Date(2026, 11, 14, 9, 0).getTime()
 const MIN = 60_000
 
-let db: KompassDB
+let db: PlannerDB
 let repo: ReturnType<typeof makeRepo>
 let count = 0
 
 beforeEach(async () => {
-  db = new KompassDB(`test-${count++}`)
+  db = new PlannerDB(`test-${count++}`)
   repo = makeRepo(db)
 })
 
-const add = async (title: string, over: Partial<Parameters<typeof repo.addTask>[0]> = {}) => (await repo.addTask({ title, plannedFor: MON, ...over }))!
+const add = async (title: string, over: Partial<Parameters<typeof repo.addTask>[0]> = {}) => (await repo.addTask({ title, plannedFor: MON, space: 'work', ...over }))!
 const titles = async (key: string) => openTasksOf(await db.tasks.toArray(), key).map((t) => t.title)
 
-describe('missions', () => {
-  it('creates missions with a colour each and ignores blank titles', async () => {
-    const a = await repo.createMission({ title: ' Halbmarathon ' })
-    const b = await repo.createMission({ title: 'Kunden gewinnen', targetHours: 40 })
-    expect(await repo.createMission({ title: '  ' })).toBeNull()
-    const [m1, m2] = await db.missions.orderBy('createdAt').toArray()
-    expect(m1).toMatchObject({ id: a, title: 'Halbmarathon', status: 'active', targetHours: null })
-    expect(m2).toMatchObject({ id: b, targetHours: 40 })
+describe('projects', () => {
+  it('creates projects with a colour each and ignores blank titles', async () => {
+    const a = await repo.createProject({ title: ' Umzug ', space: 'private' }, T0)
+    const b = await repo.createProject({ title: 'Relaunch', space: 'work' }, T0 + 1)
+    expect(await repo.createProject({ title: '  ', space: 'work' })).toBeNull()
+    const [m1, m2] = await db.projects.orderBy('createdAt').toArray()
+    expect(m1).toMatchObject({ id: a, title: 'Umzug', status: 'active', space: 'private' })
+    expect(m2).toMatchObject({ id: b, space: 'work' })
     expect(m1.color).not.toBe(m2.color)
   })
 
-  it('records when a mission is achieved and clears it when reopened', async () => {
-    const id = (await repo.createMission({ title: 'M' }))!
-    await repo.updateMission(id, { status: 'achieved' }, T0)
-    expect((await db.missions.get(id))!.achievedAt).toBe(T0)
-    await repo.updateMission(id, { status: 'active' }, T0 + 1)
-    expect((await db.missions.get(id))!.achievedAt).toBeNull()
+  it('records when a project is done and clears it when reopened', async () => {
+    const id = (await repo.createProject({ title: 'M', space: 'work' }))!
+    await repo.updateProject(id, { status: 'done' }, T0)
+    expect((await db.projects.get(id))!.doneAt).toBe(T0)
+    await repo.updateProject(id, { status: 'active' }, T0 + 1)
+    expect((await db.projects.get(id))!.doneAt).toBeNull()
   })
 
-  it('keeps tasks and their time when a mission is deleted', async () => {
-    const m = (await repo.createMission({ title: 'M' }))!
-    const t = await add('a', { missionId: m })
+  it('keeps tasks and their time when a project is deleted', async () => {
+    const m = (await repo.createProject({ title: 'M', space: 'work' }))!
+    const t = await add('a', { projectId: m })
     await repo.startTimer(t, T0)
     await repo.stopTimer(T0 + 10 * MIN)
-    await repo.deleteMission(m)
-    expect(await db.missions.count()).toBe(0)
-    expect((await db.tasks.get(t))!.missionId).toBeNull()
+    await repo.deleteProject(m)
+    expect(await db.projects.count()).toBe(0)
+    expect((await db.tasks.get(t))!.projectId).toBeNull()
     expect(await db.timeEntries.count()).toBe(1)
   })
 })
@@ -85,15 +85,34 @@ describe('tasks', () => {
     expect(await titles(MON)).toEqual(['old', 'today'])
   })
 
-  it('deletes a task with its time and keeps its calendar blocks without a task', async () => {
+  it('takes the tasks along when a project moves to the other space', async () => {
+    const m = (await repo.createProject({ title: 'M', space: 'work' }))!
+    const t = await add('a', { projectId: m })
+    await repo.updateProject(m, { space: 'private' })
+    expect((await db.tasks.get(t))!.space).toBe('private')
+  })
+
+  it('drops a task onto another one, counting positions on the whole list', async () => {
+    const a = await add('a')
+    await add('hidden', { space: 'private' })
+    const c = await add('c')
+    await repo.moveTaskOver(a, MON, c)
+    expect(await titles(MON)).toEqual(['hidden', 'c', 'a'])
+    await repo.moveTaskOver(c, '2026-12-15', null)
+    expect(await titles('2026-12-15')).toEqual(['c'])
+  })
+
+  it('deletes a task with its time, its images and the blocks planned for it', async () => {
     const a = await add('a')
     await repo.startTimer(a, T0)
     await repo.stopTimer(T0 + 5 * MIN)
     const block = (await repo.addBlock({ taskId: a, title: 'a', start: T0, end: T0 + 30 * MIN, type: 'planned' }))!
+    await repo.addAttachment(a, new Blob(['x']))
     await repo.deleteTask(a)
     expect(await db.tasks.count()).toBe(0)
     expect(await db.timeEntries.count()).toBe(0)
-    expect((await db.blocks.get(block))!.taskId).toBeNull()
+    expect(await db.attachments.count()).toBe(0)
+    expect(await db.blocks.get(block)).toBeUndefined()
   })
 })
 
@@ -101,7 +120,7 @@ describe('timer', () => {
   it('stores the start so a running timer survives a reload', async () => {
     const a = await add('a')
     await repo.startTimer(a, T0)
-    const reopened = new KompassDB(db.name)
+    const reopened = new PlannerDB(db.name)
     const [entry] = await reopened.timeEntries.toArray()
     expect(entry).toMatchObject({ taskId: a, start: T0, end: null })
     reopened.close()
@@ -153,11 +172,79 @@ describe('timer', () => {
   })
 })
 
-describe('settings', () => {
+describe('Google Calendar', () => {
+  const span = [T0 - 60 * MIN, T0 + 24 * 60 * MIN] as const
+  const ev = (externalId: string, start: number, title = externalId) => ({ externalId, title, start, end: start + 30 * MIN })
+
+  it('adds, updates and removes blocks so they match what Google returned', async () => {
+    const first = await repo.applyGoogleEvents([ev('a', T0), ev('b', T0 + 60 * MIN)], ...span, T0)
+    expect(first).toEqual({ added: 2, updated: 0, removed: 0 })
+    const second = await repo.applyGoogleEvents([ev('a', T0 + 15 * MIN, 'a moved'), ev('c', T0 + 120 * MIN)], ...span, T0 + 1)
+    expect(second).toEqual({ added: 1, updated: 1, removed: 1 })
+    const blocks = await db.blocks.orderBy('start').toArray()
+    expect(blocks.map((b) => [b.title, b.type, b.source, b.space])).toEqual([
+      ['a moved', 'external', 'google', null],
+      ['c', 'external', 'google', null],
+    ])
+    expect((await readSettings(db)).googleSyncedAt).toBe(T0 + 1)
+  })
+
+  it('leaves local blocks and Google blocks outside the synced span alone', async () => {
+    await repo.addBlock({ title: 'own', start: T0, end: T0 + 30 * MIN, type: 'planned' })
+    await repo.applyGoogleEvents([ev('far', T0 + 10 * 24 * 60 * MIN)], T0, T0 + 20 * 24 * 60 * MIN)
+    await repo.applyGoogleEvents([], ...span)
+    expect((await db.blocks.toArray()).map((b) => b.title).sort()).toEqual(['far', 'own'])
+    await repo.disconnectGoogle()
+    expect((await db.blocks.toArray()).map((b) => b.title)).toEqual(['own'])
+  })
+})
+
+describe('settings and backup', () => {
   it('falls back to defaults and stores changes', async () => {
-    expect(await readSettings(db)).toEqual({ language: null, theme: 'system', weekStart: 1, insertAt: 'bottom', weeklyGoalHours: 20 })
-    await repo.updateSettings({ theme: 'dark' })
-    await repo.updateSettings({ language: 'en' })
-    expect(await readSettings(db)).toEqual({ language: 'en', theme: 'dark', weekStart: 1, insertAt: 'bottom', weeklyGoalHours: 20 })
+    expect(await readSettings(db)).toMatchObject({ language: null, theme: 'dark', weekStart: 1, insertAt: 'bottom', space: 'work', dayMode: 'list' })
+    await repo.updateSettings({ theme: 'light' })
+    await repo.updateSettings({ language: 'en', space: 'private' })
+    expect(await readSettings(db)).toMatchObject({ language: 'en', theme: 'light', space: 'private' })
+  })
+
+  it('restores a backup into an empty database and rejects other files', async () => {
+    const m = (await repo.createProject({ title: 'M', space: 'work' }))!
+    const t = await add('a', { projectId: m })
+    await repo.startTimer(t, T0)
+    await repo.stopTimer(T0 + 10 * MIN)
+    const backup = JSON.parse(JSON.stringify(await repo.exportBackup(T0)))
+    const other = new PlannerDB(`restore-${count++}`)
+    const restored = makeRepo(other)
+    expect(await restored.importBackup({ foo: 1 })).toBe(false)
+    expect(await restored.importBackup(backup)).toBe(true)
+    expect(await other.tasks.toArray()).toMatchObject([{ id: t, title: 'a', projectId: m }])
+    expect(await other.timeEntries.count()).toBe(1)
+    expect(await other.projects.count()).toBe(1)
+  })
+})
+
+describe('example data', () => {
+  it('fills an empty app once, with consistent references, and can be cleared again', async () => {
+    const { demoData } = await import('./seed')
+    const data = demoData(MON, 'de')
+    expect(await repo.loadDemo(data)).toBe(true)
+    expect(await repo.loadDemo(data)).toBe(false)
+    const tasks = await db.tasks.toArray()
+    const projectIds = new Set((await db.projects.toArray()).map((p) => p.id))
+    const taskIds = new Set(tasks.map((t) => t.id))
+    expect(tasks.length).toBe(data.tasks.length)
+    expect(tasks.every((t) => t.projectId === null || projectIds.has(t.projectId))).toBe(true)
+    expect((await db.timeEntries.toArray()).every((e) => taskIds.has(e.taskId) && e.end !== null && e.end > e.start)).toBe(true)
+    expect((await db.blocks.toArray()).every((b) => b.taskId === null || taskIds.has(b.taskId))).toBe(true)
+    // Nothing open lies in the past, so opening the app does not move the examples around.
+    expect(tasks.some((t) => t.status === 'open' && t.plannedFor !== null && t.plannedFor < MON)).toBe(false)
+    expect(await titles(MON)).toContain('Reisekosten einreichen')
+    expect(demoData(MON, 'en').tasks.map((t) => t.title)).toContain('File travel expenses')
+
+    await repo.updateSettings({ theme: 'light' })
+    await repo.clearAll()
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.projects.count()).toBe(0)
+    expect((await readSettings(db)).theme).toBe('light')
   })
 })

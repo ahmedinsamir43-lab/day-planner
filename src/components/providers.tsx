@@ -26,9 +26,9 @@ function IntlBridge({ children }: { children: ReactNode }) {
     }
     apply()
     try {
-      localStorage.setItem('kompass:theme', settings.theme)
-      if (settings.language) localStorage.setItem('kompass:lang', settings.language)
-      else localStorage.removeItem('kompass:lang')
+      localStorage.setItem('dayplanner:theme', settings.theme)
+      if (settings.language) localStorage.setItem('dayplanner:lang', settings.language)
+      else localStorage.removeItem('dayplanner:lang')
     } catch {
       // Without localStorage the theme is applied a moment later; nothing else breaks.
     }

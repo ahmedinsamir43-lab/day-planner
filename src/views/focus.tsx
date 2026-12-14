@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useAppUI } from '@/components/app-ui'
-import { IconCheck, IconClose, IconPause, IconPlay, Logo } from '@/components/icons'
+import { IconCheck, IconClose, IconPause, IconPlay, Wordmark } from '@/components/icons'
 import { Kbd, ModKey } from '@/components/kbd'
 import { Dot } from '@/components/ui'
 import { useData, useNow } from '@/lib/data'
@@ -15,19 +15,20 @@ import { repo } from '@/lib/repo'
 export function FocusView() {
   const t = useTranslations('focus')
   const s = useTranslations('shortcuts')
-  const { tasks, entries, today, missionById } = useData()
+  const c = useTranslations('common')
+  const { tasks, entries, today, projectById } = useData()
   const ui = useAppUI()
   const now = useNow(250)
   const task = pickFocusTask(tasks, entries, today, ui.selectedId)
   const running = task !== undefined && runningEntry(entries)?.taskId === task.id
-  const mission = task?.missionId ? missionById.get(task.missionId) : undefined
+  const project = task?.projectId ? projectById.get(task.projectId) : undefined
   const tracked = task ? (trackedByTask(entries, now).get(task.id) ?? 0) : 0
 
   return (
     <div className="flex min-h-screen flex-col">
       <div className="flex items-center justify-between px-5 py-4 text-muted">
-        <span className="flex items-center gap-2 text-sm">
-          <Logo size={20} />
+        <span className="flex items-baseline gap-3 text-sm">
+          <Wordmark className="text-base text-ink" />
           {t('label')}
         </span>
         <Link href="/app/" aria-label={t('leave')} title={t('leave')} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:text-ink">
@@ -39,8 +40,8 @@ export function FocusView() {
       {task ? (
         <div key={task.id} className="rise mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           <p className="flex items-center gap-2 text-muted">
-            <Dot color={mission?.color} size={10} />
-            {mission ? mission.title : t('noMission')}
+            <Dot color={project?.color} size={10} />
+            {project ? project.title : c('noProject')}
           </p>
           <h1 className="mt-4 text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">{task.title}</h1>
           <p role="timer" aria-live="off" aria-label={t('timer')} className="tnum mt-10 text-7xl font-semibold tracking-tight md:text-9xl">

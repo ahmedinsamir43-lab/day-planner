@@ -6,24 +6,24 @@ import type { ReactNode } from 'react'
 import { Providers } from '@/components/providers'
 
 export const metadata: Metadata = {
-  title: 'Kompass',
-  description: 'Zielorientierte Tagesplanung: Missionen festlegen, den Tag planen, Zeit erfassen. Alle Daten bleiben auf deinem Gerät.',
+  title: 'dayplanner',
+  description: 'Tage und Wochen im Griff: Aufgaben abhaken oder als Zeitblöcke planen, Zeit erfassen, Arbeit und Privat trennen. Alle Daten bleiben auf deinem Gerät.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icon.svg', apple: '/icon-192.png' },
 }
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#faf6ef' },
-    { media: '(prefers-color-scheme: dark)', color: '#100f0d' },
+    { media: '(prefers-color-scheme: light)', color: '#f7f6f1' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f0f0e' },
   ],
 }
 
 /* Runs before first paint. Theme and language live in IndexedDB, which is too slow to ask here,
    so the app mirrors both into localStorage and this script applies the mirror. */
-const boot = `(function(){try{var d=document.documentElement,t=localStorage.getItem('kompass:theme')||'system';
+const boot = `(function(){try{var d=document.documentElement,t=localStorage.getItem('dayplanner:theme')||'dark';
 if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;
-var l=localStorage.getItem('kompass:lang')||((navigator.language||'de').slice(0,2)==='de'?'de':'en');
+var l=localStorage.getItem('dayplanner:lang')||((navigator.language||'de').slice(0,2)==='de'?'de':'en');
 if(l!=='de'){d.lang=l;d.dataset.i18nPending='1'}}catch(e){}})()`
 
 export default function RootLayout({ children }: { children: ReactNode }) {

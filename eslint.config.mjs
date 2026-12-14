@@ -5,7 +5,7 @@ const config = [
   ...nextVitals,
   ...nextTs,
   { rules: { '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }] } },
-  { ignores: ['.next/**', 'out/**', 'next-env.d.ts', 'public/sw.js'] },
+  { ignores: ['.next/**', 'out/**', 'next-env.d.ts', 'public/sw.js', 'public/ocr/**'] },
 ]
 
 export default config

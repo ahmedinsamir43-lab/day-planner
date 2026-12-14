@@ -1,32 +1,36 @@
 /** Calendar day in local time, written 'YYYY-MM-DD'. */
 export type ISODate = string
 
-export type MissionStatus = 'active' | 'paused' | 'achieved'
+/** The two halves of life the app keeps apart. Everything can be shown for one of them or for both. */
+export type Space = 'work' | 'private'
 
-/** A long-term goal. Time tracked on its tasks counts as mission hours. */
-export interface Mission {
+export type ProjectStatus = 'active' | 'paused' | 'done'
+
+/** An optional label that groups tasks and gives them a colour. */
+export interface Project {
   id: string
   title: string
   description: string
   color: string
-  status: MissionStatus
-  /** Hours the user wants to put into the mission in total. */
-  targetHours: number | null
+  status: ProjectStatus
+  space: Space
   createdAt: number
-  /** Set when the status changed to achieved; shown as a milestone in the review. */
-  achievedAt: number | null
+  /** Set when the status changed to done; listed in the weekly review. */
+  doneAt: number | null
 }
 
 export interface Task {
   id: string
-  /** null: a task without a mission. Allowed, but its time is not mission time. */
-  missionId: string | null
+  projectId: string | null
+  space: Space
   title: string
+  /** Free text: details, or the text read from a pasted screenshot. */
+  note: string
   estimateMin: number | null
   status: 'open' | 'done'
-  /** Position inside its day (or inside the backlog). Lower comes first. */
+  /** Position inside its day (or inside the inbox). Lower comes first. */
   sortIndex: number
-  /** The day the task is planned for; null means backlog. */
+  /** The day the task is planned for; null means it waits in the inbox. */
   plannedFor: ISODate | null
   doneAt: number | null
   createdAt: number
@@ -40,7 +44,7 @@ export interface TimeEntry {
   end: number | null
 }
 
-/** A block on the timeline: a task planned for a time, or an appointment from outside. */
+/** A block on the timeline: a task given a time (timeboxing), or an appointment. */
 export interface CalendarBlock {
   id: string
   taskId: string | null
@@ -48,6 +52,20 @@ export interface CalendarBlock {
   start: number
   end: number
   type: 'planned' | 'external'
+  /** null: shown in both spaces, like appointments that take time either way. */
+  space: Space | null
+  /** Where the block comes from. Blocks from Google are replaced on every sync. */
+  source: 'local' | 'google'
+  /** The id of the event at its source, to recognise it on the next sync. */
+  externalId: string | null
+}
+
+/** An image pasted into the app and kept with the task made from it. */
+export interface Attachment {
+  id: string
+  taskId: string
+  blob: Blob
+  createdAt: number
 }
 
 export type Language = 'de' | 'en'
@@ -61,10 +79,25 @@ export interface Settings {
   weekStart: 0 | 1
   /** Where the quick-add field puts new tasks. */
   insertAt: 'top' | 'bottom'
-  /** Mission hours the user aims for per week; the bar on the home screen fills towards it. */
-  weeklyGoalHours: number
+  /** Which half of life is on screen. */
+  space: Space | 'all'
+  /** How the day is worked: ticking off a list, or giving tasks a time on the timeline. */
+  dayMode: 'list' | 'timebox'
+  /** OAuth client id for the Google Calendar sync; empty while not set up. */
+  googleClientId: string
+  googleSyncedAt: number | null
 }
 
-export const DEFAULT_SETTINGS: Settings = { language: null, theme: 'system', weekStart: 1, insertAt: 'bottom', weeklyGoalHours: 20 }
+export const DEFAULT_SETTINGS: Settings = {
+  language: null,
+  theme: 'dark',
+  weekStart: 1,
+  insertAt: 'bottom',
+  space: 'work',
+  dayMode: 'list',
+  googleClientId: '',
+  googleSyncedAt: null,
+}
 
-export const MISSION_COLORS = ['#e07a1f', '#d1495b', '#7b5ea7', '#3d7dca', '#1f9d8a', '#5a9a3c', '#c2578f', '#7a7265']
+/** Muted, earthy colours for projects; they sit calmly on both the light and the dark theme. */
+export const PROJECT_COLORS = ['#c9755f', '#d39a4a', '#a8a352', '#6f9a6a', '#5f9aa0', '#7b8fc0', '#a67fb5', '#9a948a']
