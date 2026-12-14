@@ -1,0 +1,21 @@
+{
+  "name": "dayplanner",
+  "short_name": "dayplanner",
+  "description": "Tage und Wochen im Griff: Aufgaben abhaken oder als Zeitblöcke planen, Zeit erfassen, Arbeit und Privat trennen.",
+  "lang": "de",
+  "start_url": "/app/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f0f0e",
+  "theme_color": "#0f0f0e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Heute", "url": "/app/" },
+    { "name": "Fokus", "url": "/app/focus/" }
+  ]
+}

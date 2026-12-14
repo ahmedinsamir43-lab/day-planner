@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { IconClose } from './icons'
 
 export const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ')
@@ -43,6 +43,7 @@ export function IconButton({ label, className, type = 'button', ...rest }: Butto
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const t = useTranslations('common')
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
@@ -50,6 +51,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose()
@@ -57,7 +59,9 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       className={cx('rise m-auto w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop', wide ? 'max-w-2xl' : 'max-w-md')}
     >
       <div className="flex items-center justify-between gap-4 px-6 pt-5">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 id={titleId} className="text-lg font-semibold">
+          {title}
+        </h2>
         <IconButton label={t('close')} onClick={onClose}>
           <IconClose />
         </IconButton>

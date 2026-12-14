@@ -9,7 +9,8 @@ export const metadata: Metadata = {
   title: 'dayplanner',
   description: 'Tage und Wochen im Griff: Aufgaben abhaken oder als Zeitblöcke planen, Zeit erfassen, Arbeit und Privat trennen. Alle Daten bleiben auf deinem Gerät.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon.svg', apple: '/icon-192.png' },
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'dayplanner', statusBarStyle: 'black-translucent' },
 }
 
 export const viewport: Viewport = {

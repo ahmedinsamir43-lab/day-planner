@@ -1,24 +1,102 @@
-# Kompass
+# dayplanner
 
-Zielorientierte Tagesplanung, local-first. Du legst Missionen fest (langfristige Ziele), zerlegst sie in Aufgaben, planst den Tag und erfasst deine Zeit. Die zentrale Kennzahl sind **Missionsstunden**: erfasste Zeit auf Aufgaben, die zu einer Mission gehören.
+Ein Tagesplaner für den Browser: Aufgaben sammeln, auf Tage verteilen und der Reihe nach erledigen. Als einfache Liste zum Abhaken oder als Zeitblöcke im Kalender. Ohne Konto, alle Daten bleiben auf dem Gerät.
 
-Alle Daten liegen in IndexedDB auf deinem Gerät. Es gibt kein Konto und keinen Server.
+![Tagesansicht im Timeboxing-Modus](docs/screenshots/day-timeboxing.png)
 
-## Entwickeln
+## Was die App kann
+
+- **Tagesansicht mit zwei Arbeitsweisen.** *Liste*: Aufgaben in fester Reihenfolge, daneben Termine und der Eingang. *Timeboxing*: Aufgaben auf den Zeitplan ziehen oder mit „Tag einplanen“ automatisch auf die freien Zeiten verteilen. Umschalten per Schalter oder mit `T`.
+- **Arbeit und Privat.** Ein Schalter blendet jeweils einen Bereich aus oder zeigt beide. Private Termine blockieren ihre Zeit auch dann, wenn gerade nur Arbeit zu sehen ist.
+- **Screenshot wird Aufgabe.** Ein Bild irgendwo in der App einfügen (`Strg/⌘+V`) oder hineinziehen: Der Text wird auf dem Gerät gelesen, daraus entstehen Vorschläge für Titel, Tag und Uhrzeit. Das Bild hängt danach an der Aufgabe.
+- **Google Kalender.** Termine des Hauptkalenders werden als Termine in den Zeitplan geholt (nur lesend).
+- **Wochenplan, Kalender, Fokus, Rückblick.** Aufgaben auf sieben Tage verteilen, Blöcke im Wochenraster aufziehen und verschieben, eine Aufgabe im Vollbild bearbeiten, am Ende der Woche sehen, was erledigt ist und wohin die Zeit ging.
+- **Zeiterfassung.** Ein Timer pro Aufgabe, immer nur einer gleichzeitig. Er übersteht ein Neuladen; Abhaken stoppt ihn.
+- **Tastatur zuerst.** `N` neue Aufgabe, `F` Fokus, `T` Liste/Timeboxing, `Strg/⌘+K` Befehlspalette, `↑/↓` markieren, `Leertaste` Timer, `Strg/⌘+Enter` abschließen, `?` Übersicht.
+- **Offline und installierbar.** Nach dem ersten Besuch läuft die App ohne Netz und lässt sich auf Desktop und Handy wie eine App installieren.
+- **Deutsch und Englisch, hell und dunkel.**
+
+| Liste | Rückblick |
+| --- | --- |
+| ![Tagesansicht als Liste](docs/screenshots/day-list.png) | ![Wochenrückblick](docs/screenshots/review.png) |
+
+| Screenshot wird Aufgabe | Kalender |
+| --- | --- |
+| ![Aufgabe aus Screenshot](docs/screenshots/screenshot-to-task.png) | ![Wochenkalender](docs/screenshots/calendar.png) |
+
+![Landingpage](docs/screenshots/landing.png)
+
+## Loslegen
+
+Voraussetzung: Node.js 20 oder neuer.
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000/app/
-npm test           # Logik- und Datenbank-Tests (Vitest)
-npm run lint
-npm run build      # statischer Export nach out/
 ```
+
+```bash
+npm run dev
+```
+
+Danach läuft die App unter `http://localhost:3000`: die Landingpage unter `/`, der Planer unter `/app/`. In der leeren App gibt es den Knopf **Beispieldaten laden**, um sich umzusehen.
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm run dev` | Entwicklungsserver |
+| `npm run build` | Statischer Export nach `out/`, inklusive Service Worker |
+| `npm start` | Liefert `out/` lokal aus |
+| `npm test` | Unit-Tests (Vitest) |
+| `npm run test:e2e` | End-to-End-Tests (Playwright), baut vorher selbst |
+| `npm run lint`, `npm run typecheck` | ESLint und TypeScript |
+
+Für die End-to-End-Tests einmalig den Browser installieren:
+
+```bash
+npx playwright install chromium
+```
+
+## Google Kalender einrichten
+
+Die App spricht direkt aus dem Browser mit Google. Dafür braucht sie eine eigene OAuth-Client-ID; ein Server oder ein Geheimnis ist nicht nötig.
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und die **Google Calendar API** aktivieren.
+2. Den OAuth-Zustimmungsbildschirm einrichten (Typ „Extern“, sich selbst als Testnutzer eintragen).
+3. Unter **APIs & Dienste → Anmeldedaten** eine **OAuth-Client-ID** vom Typ **Webanwendung** erstellen.
+4. Als **Autorisierte JavaScript-Quelle** die Adresse eintragen, unter der die App läuft, zum Beispiel `http://localhost:3000`.
+5. In der App **Einstellungen → Google Kalender** öffnen, die Client-ID einfügen und **Synchronisieren** wählen.
+
+Geholt werden die Termine des Hauptkalenders von 14 Tagen zurück bis 60 Tage voraus. Ganztägige und abgesagte Termine werden ausgelassen. Der Abgleich läuft in eine Richtung: Änderungen in Google kommen beim nächsten Synchronisieren an, in Google selbst wird nichts geändert. „Verbindung trennen“ entfernt die geholten Termine wieder.
+
+Stand der Prüfung: Die Umwandlung der Termine und der Abgleich sind durch Tests abgedeckt. Der Anmeldefluss selbst braucht eine echte Client-ID und ist noch nicht gegen Google ausprobiert.
+
+## Daten und Privatsphäre
+
+- Alles liegt in der IndexedDB des Browsers. Es gibt keinen Server und kein Konto.
+- Die Texterkennung für Screenshots (tesseract.js mit deutschen und englischen Sprachdaten) wird von der App selbst ausgeliefert und läuft auf dem Gerät. Bilder verlassen es nicht.
+- Die einzige Verbindung nach außen ist die zu Google, und nur, wenn die Kalender-Synchronisierung eingerichtet ist.
+- **Einstellungen → Deine Daten**: Sicherung als JSON-Datei herunterladen und wieder einspielen. Angehängte Bilder sind in der Sicherung nicht enthalten.
+- Wer die Browserdaten löscht, löscht auch die Daten der App. Geräte gleichen sich nicht untereinander ab.
 
 ## Aufbau
 
-- `src/lib/types.ts` – Datenmodell (Mission, Aufgabe, Zeiteintrag, Kalenderblock, Einstellungen)
-- `src/lib/db.ts` – Dexie-Datenbank
-- `src/lib/logic.ts` – reine, getestete Regeln (Sortierung, Übertrag, Missionsstunden, Zeitleiste)
-- `src/lib/repo.ts` – alle Schreibzugriffe, inklusive Timer-Regeln
-- `src/views/` – die Ansichten, `src/components/` – Bausteine
-- `src/messages/` – Texte auf Deutsch und Englisch
+- **Next.js (App Router) als statischer Export**, React, TypeScript, Tailwind CSS. Das Ergebnis in `out/` sind reine Dateien für jeden statischen Webspace.
+- **Dexie / IndexedDB** ist die einzige Datenquelle. `src/lib/data.tsx` hält alles live im Speicher, die Ansichten leiten daraus mit reinen Funktionen ab.
+- **`src/lib/logic.ts`**: Regeln ohne Seiteneffekte (Sortierung, Übertrag offener Aufgaben, Schnelleingabe, Zeitauswertung, automatisches Einplanen, Rückblick).
+- **`src/lib/repo.ts`**: jeder Schreibzugriff, damit tabellenübergreifende Regeln überall gelten (ein Timer gleichzeitig, Abhaken stoppt den Timer).
+- **`src/lib/google.ts`**, **`src/lib/capture.ts`**, **`src/lib/ocr.ts`**: Kalenderabgleich, Vorschläge aus erkanntem Text, Texterkennung.
+- **`src/views/`**: eine Datei pro Ansicht. **`src/components/`**: Seitenleiste, Aufgabenkarte, Zeitraster, Dialoge.
+- **`src/messages/`**: alle Texte auf Deutsch und Englisch. Ein Test prüft, dass beide Sprachen dieselben Schlüssel haben und kein verwendeter Schlüssel fehlt.
+- **`scripts/copy-ocr.mjs`** kopiert die Texterkennung nach `public/ocr`, **`scripts/build-sw.mjs`** erzeugt nach dem Build den Service Worker.
+
+Offene Aufgaben vergangener Tage wandern beim Öffnen der App nach oben auf die Liste von heute.
+
+## Veröffentlichen
+
+`npm run build` erzeugt `out/`. Der Ordner lässt sich auf jedem statischen Hosting ablegen, solange die App an der Wurzel der Domain liegt (zum Beispiel Vercel, Netlify, Cloudflare Pages). Ein Unterpfad wie bei GitHub Pages ohne eigene Domain wird derzeit nicht unterstützt. Für Google Kalender muss die Adresse der veröffentlichten App als JavaScript-Quelle bei der Client-ID eingetragen sein.
+
+## Grenzen und nächste Schritte
+
+- Kein Abgleich zwischen Geräten; der Umzug geht über die Sicherungsdatei.
+- Google Kalender nur lesend und nur der Hauptkalender.
+- Eine eigene Handy-App gibt es noch nicht. Bis dahin lässt sich die App auf dem Handy über „Zum Startbildschirm hinzufügen“ installieren. Weil der Build aus reinen Dateien besteht, kann er später in eine App-Hülle (zum Beispiel Capacitor oder Tauri) gepackt werden.
+- Die Texterkennung liest gedruckten Text gut, Handschrift und sehr kleine Schrift nicht verlässlich.

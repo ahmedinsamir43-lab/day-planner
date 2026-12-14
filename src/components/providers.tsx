@@ -48,6 +48,11 @@ function timeZone(): string {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
+  // The service worker keeps the app available offline. Not in development, where it would
+  // serve stale files while the code changes.
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
+  }, [])
   return (
     <DataProvider>
       <IntlBridge>{children}</IntlBridge>

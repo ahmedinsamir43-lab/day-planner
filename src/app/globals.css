@@ -5,7 +5,8 @@
 /* Calm and quiet: greige paper in the light theme, warm near-black in the dark one, and a single
    ochre accent. --accent fills (buttons, the running timer) and always carries dark text;
    --accent-ink is the same hue shifted until it passes AA as text on the page. */
-:root {
+:root,
+[data-theme='light'] {
   --bg: #f7f6f1;
   --surface: #fdfcf9;
   --surface-2: #eeede5;
