@@ -1,0 +1,197 @@
+/* Pure rules and derived values over plain arrays. Nothing here touches the database or
+   the clock: callers pass the rows and `now`, so every rule can be tested directly. */
+import { dayEnd, dayStart, minutesOfDay } from './dates'
+import type { CalendarBlock, ISODate, Mission, Task, TimeEntry } from './types'
+
+export const BACKLOG = 'backlog'
+/** A list a task lives in: a day, or the backlog. */
+export type ListKey = ISODate | typeof BACKLOG
+export const listKey = (t: Task): ListKey => t.plannedFor ?? BACKLOG
+export const dateOfKey = (k: ListKey): ISODate | null => (k === BACKLOG ? null : k)
+
+/* ---------- task lists ---------- */
+
+export function openTasksOf(tasks: Task[], key: ListKey): Task[] {
+  return tasks.filter((t) => t.status === 'open' && listKey(t) === key).sort((a, b) => a.sortIndex - b.sortIndex)
+}
+
+/** Finished tasks of a list, in the order they were finished. */
+export function doneTasksOf(tasks: Task[], key: ListKey): Task[] {
+  return tasks.filter((t) => t.status === 'done' && listKey(t) === key).sort((a, b) => (a.doneAt ?? 0) - (b.doneAt ?? 0))
+}
+
+/** Sort index that puts a new task above or below everything open in a list. */
+export function sortIndexFor(tasks: Task[], key: ListKey, at: 'top' | 'bottom'): number {
+  const open = openTasksOf(tasks, key)
+  if (open.length === 0) return 0
+  return at === 'top' ? open[0].sortIndex - 1 : open[open.length - 1].sortIndex + 1
+}
+
+export type TaskPatch = { id: string } & Partial<Omit<Task, 'id'>>
+
+/** Rows to change so an open task sits at `index` of a list (a day or the backlog). */
+export function movePatches(tasks: Task[], id: string, key: ListKey, index: number): TaskPatch[] {
+  const task = tasks.find((t) => t.id === id)
+  if (!task) return []
+  const list = openTasksOf(tasks, key).filter((t) => t.id !== id)
+  list.splice(Math.max(0, Math.min(index, list.length)), 0, task)
+  const patches: TaskPatch[] = []
+  list.forEach((t, i) => {
+    if (t.id === id) {
+      const plannedFor = dateOfKey(key)
+      if (t.sortIndex !== i || t.plannedFor !== plannedFor) patches.push({ id, sortIndex: i, plannedFor })
+    } else if (t.sortIndex !== i) {
+      patches.push({ id: t.id, sortIndex: i })
+    }
+  })
+  return patches
+}
+
+/** Unfinished tasks from past days move to the top of today, oldest day first. */
+export function rolloverPatches(tasks: Task[], today: ISODate): TaskPatch[] {
+  const stale = tasks
+    .filter((t) => t.status === 'open' && t.plannedFor !== null && t.plannedFor < today)
+    .sort((a, b) => (a.plannedFor as string).localeCompare(b.plannedFor as string) || a.sortIndex - b.sortIndex)
+  if (stale.length === 0) return []
+  const patches: TaskPatch[] = []
+  ;[...stale, ...openTasksOf(tasks, today)].forEach((t, i) => {
+    if (t.plannedFor !== today) patches.push({ id: t.id, sortIndex: i, plannedFor: today })
+    else if (t.sortIndex !== i) patches.push({ id: t.id, sortIndex: i })
+  })
+  return patches
+}
+
+/** Reads a trailing duration ("45m", "1,5h", "90 min") and "#mission" out of a quick-add line. */
+export function parseQuickAdd(text: string, missions: Mission[]): { title: string; estimateMin: number | null; missionId: string | null } {
+  let rest = text.trim()
+  let estimateMin: number | null = null
+  let missionId: string | null = null
+  for (let i = 0; i < 2; i++) {
+    const dur = /(?:^|\s)(\d+(?:[.,]\d+)?)\s?(h|std|m|min)$/i.exec(rest)
+    if (dur && estimateMin === null) {
+      const n = Number(dur[1].replace(',', '.'))
+      const unit = dur[2].toLowerCase()
+      estimateMin = Math.round(unit === 'h' || unit === 'std' ? n * 60 : n)
+      rest = rest.slice(0, dur.index).trim()
+      continue
+    }
+    const tag = /(?:^|\s)#(\S+)$/.exec(rest)
+    if (tag && missionId === null) {
+      const q = tag[1].toLowerCase()
+      const mission = missions.find((m) => m.title.toLowerCase().replace(/\s+/g, '').startsWith(q))
+      if (mission) {
+        missionId = mission.id
+        rest = rest.slice(0, tag.index).trim()
+        continue
+      }
+    }
+    break
+  }
+  return { title: rest, estimateMin, missionId }
+}
+
+/* ---------- tracked time ---------- */
+
+export const runningEntry = (entries: TimeEntry[]): TimeEntry | undefined => entries.find((e) => e.end === null)
+
+export const entryMs = (e: TimeEntry, now: number): number => Math.max(0, (e.end ?? now) - e.start)
+
+/** Tracked time per task id, including the entry that is running. */
+export function trackedByTask(entries: TimeEntry[], now: number): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const e of entries) out.set(e.taskId, (out.get(e.taskId) ?? 0) + entryMs(e, now))
+  return out
+}
+
+/** The part of an entry that falls between two instants. */
+export function overlapMs(e: TimeEntry, from: number, to: number, now: number): number {
+  return Math.max(0, Math.min(e.end ?? now, to) - Math.max(e.start, from))
+}
+
+export interface TimeSplit {
+  /** All tracked time in the range. */
+  total: number
+  /** The part tracked on tasks that belong to a mission. */
+  mission: number
+  byMission: Map<string, number>
+}
+
+/** Tracked time between two instants, split into mission time and the rest.
+    Mission hours are the time entries of tasks that have a mission; nothing else counts. */
+export function timeSplit(entries: TimeEntry[], tasks: Task[], from: number, to: number, now: number): TimeSplit {
+  const missionOf = new Map(tasks.map((t) => [t.id, t.missionId]))
+  const split: TimeSplit = { total: 0, mission: 0, byMission: new Map() }
+  for (const e of entries) {
+    const ms = overlapMs(e, from, to, now)
+    if (ms <= 0) continue
+    split.total += ms
+    const missionId = missionOf.get(e.taskId)
+    if (!missionId) continue
+    split.mission += ms
+    split.byMission.set(missionId, (split.byMission.get(missionId) ?? 0) + ms)
+  }
+  return split
+}
+
+export const daySplit = (entries: TimeEntry[], tasks: Task[], day: ISODate, now: number): TimeSplit =>
+  timeSplit(entries, tasks, dayStart(day), dayEnd(day), now)
+
+/* ---------- timeline ---------- */
+
+export interface Placed<T> {
+  item: T
+  startMin: number
+  endMin: number
+  col: number
+  cols: number
+}
+
+/** The part of a time span that lies on a day, in minutes after midnight; null if none. */
+export function clipToDay(start: number, end: number, day: ISODate): { startMin: number; endMin: number } | null {
+  const from = dayStart(day)
+  const to = dayEnd(day)
+  if (end <= from || start >= to) return null
+  const startMin = start <= from ? 0 : minutesOfDay(start)
+  const endMin = end >= to ? 1440 : minutesOfDay(end)
+  return endMin > startMin ? { startMin, endMin } : null
+}
+
+/** Side-by-side columns for spans that overlap in time. */
+export function layoutSpans<T>(items: Array<{ item: T; startMin: number; endMin: number }>): Placed<T>[] {
+  const sorted = [...items].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin)
+  const out: Placed<T>[] = []
+  let cluster: Placed<T>[] = []
+  let colEnds: number[] = []
+  let clusterEnd = -1
+  const flush = () => {
+    for (const p of cluster) p.cols = colEnds.length
+    cluster = []
+    colEnds = []
+    clusterEnd = -1
+  }
+  for (const it of sorted) {
+    if (cluster.length > 0 && it.startMin >= clusterEnd) flush()
+    let col = colEnds.findIndex((end) => end <= it.startMin)
+    if (col === -1) {
+      col = colEnds.length
+      colEnds.push(it.endMin)
+    } else {
+      colEnds[col] = it.endMin
+    }
+    const placed: Placed<T> = { ...it, col, cols: 1 }
+    cluster.push(placed)
+    out.push(placed)
+    clusterEnd = Math.max(clusterEnd, it.endMin)
+  }
+  flush()
+  return out
+}
+
+export function blocksOfDay(blocks: CalendarBlock[], day: ISODate): Placed<CalendarBlock>[] {
+  const spans = []
+  for (const b of blocks) {
+    const c = clipToDay(b.start, b.end, day)
+    if (c) spans.push({ item: b, ...c })
+  }
+  return layoutSpans(spans)
+}

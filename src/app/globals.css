@@ -1,0 +1,182 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Warm paper in the light theme, near black in the dark one, and a single warm accent.
+   --accent fills (buttons, the running timer) and always carries dark text;
+   --accent-ink is the same hue darkened or lightened until it passes AA as text. */
+:root {
+  --bg: #faf6ef;
+  --surface: #ffffff;
+  --surface-2: #f3ede3;
+  --line: #e7dfd2;
+  --line-strong: #cfc5b4;
+  --ink: #1f1b16;
+  --muted: #6b6257;
+  --accent: #f4a024;
+  --accent-soft: #fdecd0;
+  --accent-ink: #a34a07;
+  --on-accent: #1f1b16;
+  --danger: #b3261e;
+  --shadow: 0 1px 2px rgb(60 40 10 / 0.06), 0 8px 24px rgb(60 40 10 / 0.08);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #100f0d;
+  --surface: #191714;
+  --surface-2: #23201c;
+  --line: #2f2b25;
+  --line-strong: #4a443b;
+  --ink: #f3eee6;
+  --muted: #a59c8f;
+  --accent: #f5a524;
+  --accent-soft: #3a2a10;
+  --accent-ink: #f7b54e;
+  --on-accent: #1f1b16;
+  --danger: #f2877f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+  --shadow-pop: var(--shadow);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hidden until the stored language is applied, so English users never see German flash by. */
+html[data-i18n-pending] body {
+  visibility: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The italic serif is the one typographic accent; used for a word or a headline, never for UI text. */
+.accent-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 420;
+  letter-spacing: -0.01em;
+}
+
+dialog::backdrop {
+  background: rgb(20 14 6 / 0.45);
+}
+
+/* Appointments from outside are hatched so they read as "not mine to move". */
+.hatched {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--ink) 9%, transparent) 6px 7px);
+}
+
+/* ----- the tick moment: the circle fills, the check draws itself, a ring lets go ----- */
+.check-circle {
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.check-circle:active {
+  transform: scale(0.9);
+}
+.check-mark {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+}
+.is-done .check-mark {
+  stroke-dashoffset: 0;
+}
+.is-completing .check-circle {
+  animation: check-pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.is-completing .check-mark {
+  animation: check-draw 260ms 90ms ease-out both;
+}
+.is-completing .check-ring {
+  animation: check-ring 520ms ease-out both;
+}
+.strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0 1px;
+}
+.is-done .strike {
+  background-size: 100% 1px;
+}
+.is-completing .strike {
+  animation: strike 320ms 120ms ease-out both;
+}
+@keyframes check-pop {
+  0% { transform: scale(0.8); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 16; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes check-ring {
+  0% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.3); }
+}
+@keyframes strike {
+  from { background-size: 0 1px; }
+  to { background-size: 100% 1px; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
