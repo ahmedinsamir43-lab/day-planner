@@ -155,6 +155,8 @@ export interface Settings {
   /** OAuth client id for the Google Calendar sync; empty while not set up. */
   googleClientId: string
   googleSyncedAt: number | null
+  /** Colours given to Google events by their title; events that arrive later wear them too. */
+  googleColors: Record<string, string>
 }
 
 export const DEFAULT_DASHBOARD: Settings['dashboard'] = {
@@ -173,10 +175,12 @@ export const DEFAULT_SETTINGS: Settings = {
   dashboard: DEFAULT_DASHBOARD,
   googleClientId: '',
   googleSyncedAt: null,
+  googleColors: {},
 }
 
 /** The durations offered for picking with one click, in minutes. */
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
 
-/** Muted, earthy colours for projects and tasks; they sit calmly on both the light and the dark theme. */
-export const PROJECT_COLORS = ['#c9755f', '#d39a4a', '#a8a352', '#6f9a6a', '#5f9aa0', '#7b8fc0', '#a67fb5', '#9a948a']
+/** Muted, earthy colours for projects, tasks and appointments; they sit calmly on both the light and the dark theme.
+    The second eight came later: new ones go to the end, so stored colours and the tags' colours keep their place. */
+export const PROJECT_COLORS = ['#c9755f', '#d39a4a', '#a8a352', '#6f9a6a', '#5f9aa0', '#7b8fc0', '#a67fb5', '#9a948a', '#b5524a', '#cf7f9a', '#a9744f', '#86a84f', '#4f9a80', '#5b86b5', '#6f6fb8', '#8f5f8f']

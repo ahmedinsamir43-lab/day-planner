@@ -88,7 +88,8 @@
     "layoutAdd": "Einblenden:",
     "layoutReset": "Zurücksetzen",
     "layoutDone": "Fertig",
-    "agendaDrop": "Hier loslassen: nächste freie Zeit"
+    "agendaDrop": "Hier loslassen: nächste freie Zeit",
+    "fadedTitle": "{space} · ausgeblendet"
   },
   "task": {
     "dialogTitle": "Aufgabe",
@@ -301,13 +302,18 @@
     "start": "Von",
     "end": "Bis",
     "error": "Bitte Titel angeben; das Ende muss nach dem Anfang liegen.",
-    "fromGoogle": "Dieser Termin kommt aus deinem Google Kalender. Ändere ihn dort; nach der nächsten Synchronisierung steht er hier neu.",
+    "fromGoogle": "Dieser Termin kommt aus deinem Google Kalender. Zeit und Titel änderst du dort; die Farbe gehört dayplanner und bleibt bei jeder Synchronisierung erhalten.",
     "trackedThatDay": "An diesem Tag erfasste Zeit",
     "done": "erledigt",
     "duration": "Dauer",
     "color": "Farbe",
     "colorNone": "Ohne Farbe",
-    "colorTask": "Die Farbe gilt für die Aufgabe und alle ihre Blöcke."
+    "colorTask": "Die Farbe gilt für die Aufgabe und alle ihre Blöcke.",
+    "colorSameTitle": "Für alle Google-Termine mit dem Titel „{title}“, auch künftige",
+    "space": "Bereich",
+    "spaceBoth": "Beide",
+    "spaceTask": "Der Bereich gilt für die Aufgabe.",
+    "spaceHint": "Ist der Bereich ausgeblendet, bleibt der Block blass sichtbar. „Beide“ ist immer voll zu sehen."
   },
   "calendar": {
     "week": "Kalenderwoche {week}",
@@ -327,14 +333,16 @@
     "legendDone": "Erledigt",
     "shelfTitle": "Aufgaben",
     "shelfToggle": "Aufgaben ohne Uhrzeit neben dem Kalender zeigen",
-    "shelfHint": "Zieh eine Aufgabe auf Tag und Uhrzeit. Ist die Zeit belegt, rückt sie in die nächste Lücke. Die Uhr gibt ihr die nächste freie Zeit.",
+    "shelfHint": "Zieh eine Aufgabe auf Tag und Uhrzeit. Ist die Zeit belegt, rückt sie in die nächste Lücke. Die Uhr gibt ihr die nächste freie Zeit, der Stift öffnet sie zum Bearbeiten.",
     "shelfEmpty": "Alles hat eine Zeit. Offene Aufgaben dieser Woche und aus dem Eingang erscheinen hier.",
     "shelfToday": "Heute",
     "shelfInbox": "Eingang",
     "autoSlot": "Nächste freie Zeit für „{title}“",
     "autoDone": "„{title}“: {day}, {time}",
     "autoNone": "Für „{title}“ ist in den nächsten sieben Tagen zwischen 8 und 20 Uhr nichts frei.",
-    "shelfHintTouch": "Gedrückt halten, dann auf Tag und Uhrzeit ziehen."
+    "shelfHintTouch": "Gedrückt halten, dann auf Tag und Uhrzeit ziehen.",
+    "editTask": "„{title}“ bearbeiten",
+    "shelfAdd": "Neue Aufgabe für den Eingang …"
   },
   "plan": {
     "titleAccent": "Die Woche",

@@ -61,4 +61,5 @@ export const IconUp = (p: P) => <Svg {...p}><path d="M6 14.5l6-6 6 6" /></Svg>
 export const IconDown = (p: P) => <Svg {...p}><path d="M6 9.5l6 6 6-6" /></Svg>
 export const IconSwap = (p: P) => <Svg {...p}><path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 15.5H5M8.5 12 5 15.5 8.5 19" /></Svg>
 export const IconMore = (p: P) => <Svg {...p}><path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="2.6" /></Svg>
+export const IconEdit = (p: P) => <Svg {...p}><path d="m4.5 19.5 1-4.2L16 4.8a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5l-4.2 1Z" /><path d="m14.3 6.5 3.2 3.2" /></Svg>
 export const IconClock = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>

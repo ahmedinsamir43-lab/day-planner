@@ -16,6 +16,9 @@ export interface Data {
   tasks: Task[]
   entries: TimeEntry[]
   blocks: CalendarBlock[]
+  /** What belongs to the hidden space. It stays on screen, faded, and counts for nothing. Empty while both are shown. */
+  fadedTasks: Task[]
+  fadedBlocks: CalendarBlock[]
   /** Everything, whatever the space. For what must not disappear on a switch: the running timer, lookups. */
   allTasks: Task[]
   allEntries: TimeEntry[]
@@ -81,17 +84,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const visible = inSpace(settings.space)
     const shownTasks = settings.space === 'all' ? allTasks : allTasks.filter(visible)
     const shownIds = new Set(shownTasks.map((t) => t.id))
+    // A block planned for a task follows that task; any other block follows its own space.
+    const onScreen = (b: CalendarBlock) => (b.taskId ? shownIds.has(b.taskId) : visible(b))
+    const allBlocks = blocks ?? EMPTY
     return {
       ready,
       projects: allProjects.filter(visible),
       tasks: shownTasks,
       entries: settings.space === 'all' ? allEntries : allEntries.filter((e) => shownIds.has(e.taskId)),
-      // A block planned for a task follows that task; any other block follows its own space.
-      blocks: (blocks ?? EMPTY).filter((b) => (b.taskId ? shownIds.has(b.taskId) : visible(b))),
+      blocks: allBlocks.filter(onScreen),
+      fadedTasks: settings.space === 'all' ? EMPTY : allTasks.filter((t) => !visible(t)),
+      fadedBlocks: settings.space === 'all' ? EMPTY : allBlocks.filter((b) => !onScreen(b)),
       allTasks,
       allEntries,
       allProjects,
-      allBlocks: blocks ?? EMPTY,
+      allBlocks,
       projectById: new Map(allProjects.map((p) => [p.id, p])),
       collections: allCollections.filter(visible),
       allCollections,

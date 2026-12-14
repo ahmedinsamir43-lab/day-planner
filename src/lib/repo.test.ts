@@ -227,6 +227,33 @@ describe('Google Calendar', () => {
     expect((await readSettings(db)).googleSyncedAt).toBe(T0 + 1)
   })
 
+  it('keeps a colour given here through every sync, and gives it to later events of the same title', async () => {
+    await repo.applyGoogleEvents([ev('a', T0, 'Standup'), ev('b', T0 + 60 * MIN, 'Standup'), ev('c', T0 + 120 * MIN, 'Lunch')], ...span, T0)
+    const [a, , c] = await db.blocks.orderBy('start').toArray()
+    await repo.colorGoogleEvent(a.id, '#c9755f', true)
+    await repo.colorGoogleEvent(c.id, '#6f9a6a', false)
+    // Moved at Google, one more of the series, and a second lunch: only the title rule travels.
+    await repo.applyGoogleEvents([ev('a', T0 + 15 * MIN, 'Standup'), ev('b', T0 + 60 * MIN, 'Standup'), ev('c', T0 + 120 * MIN, 'Lunch'), ev('d', T0 + 180 * MIN, 'Standup'), ev('e', T0 + 240 * MIN, 'Lunch')], ...span, T0 + 1)
+    expect((await db.blocks.orderBy('start').toArray()).map((b) => [b.externalId, b.color ?? null])).toEqual([
+      ['a', '#c9755f'],
+      ['b', '#c9755f'],
+      ['c', '#6f9a6a'],
+      ['d', '#c9755f'],
+      ['e', null],
+    ])
+    // Taking the colour away for the title forgets the rule as well.
+    await repo.colorGoogleEvent(a.id, null, true)
+    await repo.applyGoogleEvents([ev('a', T0 + 15 * MIN, 'Standup'), ev('b', T0 + 60 * MIN, 'Standup'), ev('c', T0 + 120 * MIN, 'Lunch'), ev('d', T0 + 180 * MIN, 'Standup'), ev('e', T0 + 240 * MIN, 'Lunch'), ev('f', T0 + 300 * MIN, 'Standup')], ...span, T0 + 2)
+    expect((await db.blocks.toArray()).filter((b) => b.title === 'Standup').map((b) => b.color ?? null)).toEqual([null, null, null, null])
+    expect((await readSettings(db)).googleColors).toEqual({})
+  })
+
+  it('does not colour local blocks through the Google door', async () => {
+    const id = await repo.addBlock({ title: 'own', start: T0, end: T0 + 30 * MIN, type: 'planned' })
+    await repo.colorGoogleEvent(id as string, '#c9755f', true)
+    expect((await db.blocks.get(id as string))?.color ?? null).toBeNull()
+  })
+
   it('leaves local blocks and Google blocks outside the synced span alone', async () => {
     await repo.addBlock({ title: 'own', start: T0, end: T0 + 30 * MIN, type: 'planned' })
     await repo.applyGoogleEvents([ev('far', T0 + 10 * 24 * 60 * MIN)], T0, T0 + 20 * 24 * 60 * MIN)

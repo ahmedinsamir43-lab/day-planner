@@ -5,11 +5,13 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { BlockDialog } from '@/components/block-dialog'
 import { useAppUI } from '@/components/app-ui'
-import { IconClock, IconLeft, IconPlus, IconRight, IconSync } from '@/components/icons'
+import { IconClock, IconEdit, IconLeft, IconPlus, IconRight, IconSync } from '@/components/icons'
+import { QuickAdd } from '@/components/quick-add'
+import { CheckButton } from '@/components/task-card'
 import { TimeGrid } from '@/components/time-grid'
 import { DurationSelect } from '@/components/duration'
 import { boxTask, DEFAULT_BOX_MIN, PLAN_FROM, PLAN_TO, useTimelineDrop } from '@/components/timeline-drop'
-import { Button, cx, Dot, IconButton } from '@/components/ui'
+import { Button, cx, IconButton } from '@/components/ui'
 import { useData } from '@/lib/data'
 import { syncGoogle } from '@/lib/google-sync'
 import { addDays, atMinutes, fmtDate, fmtMinutes, fmtTime, isoWeek, minutesOfDay, rangeDays, startOfWeek, weekdayLong } from '@/lib/dates'
@@ -19,23 +21,46 @@ import type { ISODate, Task } from '@/lib/types'
 
 const HOUR = 48
 
-/** A task on the shelf: grabbed anywhere and dragged onto the grid, or given the next free time with the clock. */
-function ShelfTask({ task, onAuto }: { task: Task; onAuto: (task: Task) => void }) {
+/** A task on the shelf: grabbed anywhere and dragged onto the grid, or given the next free time with the clock.
+    It is also edited right here: ticked, given a duration, or opened with everything it has. */
+function ShelfTask({ task, onAuto, faded }: { task: Task; onAuto: (task: Task) => void; faded?: boolean }) {
   const t = useTranslations('calendar')
   const ui = useAppUI()
   const { projectById } = useData()
+  const [completing, setCompleting] = useState(false)
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { type: 'task' } })
   const project = task.projectId ? projectById.get(task.projectId) : undefined
+  const color = task.color || project?.color
   return (
-    <li ref={setNodeRef} {...listeners} data-shelf-task={task.id} className={cx('flex cursor-grab touch-manipulation items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1 pl-2.5 select-none [-webkit-touch-callout:none] active:cursor-grabbing max-lg:w-56 max-lg:shrink-0', isDragging && 'opacity-40')}>
-      <Dot color={task.color || project?.color} />
-      <button type="button" onClick={() => ui.editTask(task.id)} className="min-w-0 flex-1 truncate rounded text-left text-sm font-medium">
-        {task.title}
-      </button>
-      <DurationSelect task={task} />
-      <IconButton label={t('autoSlot', { title: task.title })} onClick={() => onAuto(task)} className="size-7">
-        <IconClock size={15} />
-      </IconButton>
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      data-shelf-task={task.id}
+      data-faded={faded ? '' : undefined}
+      className={cx(
+        'cursor-grab touch-manipulation rounded-lg border border-l-[3px] border-line bg-surface py-1.5 pr-1 pl-2 select-none [-webkit-touch-callout:none] active:cursor-grabbing max-lg:w-60 max-lg:shrink-0',
+        isDragging && 'opacity-40',
+        faded && 'faded',
+        completing && 'is-completing',
+      )}
+      style={{ borderLeftColor: color ?? 'var(--line-strong)', ...(task.color ? { backgroundColor: `color-mix(in srgb, ${task.color} 11%, var(--surface))` } : null) }}
+    >
+      <div className="flex items-start gap-1.5">
+        <CheckButton task={task} onCompleting={setCompleting} />
+        <button type="button" onClick={() => ui.editTask(task.id)} title={task.title} className="mt-0.5 line-clamp-2 min-w-0 flex-1 rounded text-left text-sm leading-snug font-medium">
+          <span className="strike">{task.title}</span>
+        </button>
+        <IconButton label={t('editTask', { title: task.title })} onClick={() => ui.editTask(task.id)} className="size-7">
+          <IconEdit size={15} />
+        </IconButton>
+      </div>
+      <div className="mt-0.5 flex items-center gap-1.5 pl-7">
+        <DurationSelect task={task} />
+        <span className="flex-1" />
+        <IconButton label={t('autoSlot', { title: task.title })} onClick={() => onAuto(task)} className="size-7">
+          <IconClock size={15} />
+        </IconButton>
+      </div>
     </li>
   )
 }
@@ -44,10 +69,12 @@ function ShelfTask({ task, onAuto }: { task: Task; onAuto: (task: Task) => void 
 function TaskShelf({ days, onAuto, message }: { days: ISODate[]; onAuto: (task: Task) => void; message: string | null }) {
   const t = useTranslations('calendar')
   const locale = useLocale()
-  const { tasks, blocks, today } = useData()
-  const boxed = new Set(blocks.map((b) => b.taskId).filter(Boolean))
+  const { tasks, blocks, fadedTasks, fadedBlocks, today } = useData()
+  const boxed = new Set([...blocks, ...fadedBlocks].map((b) => b.taskId).filter(Boolean))
+  const pale = new Set(fadedTasks.map((x) => x.id))
   const groups = [...days.map((d) => ({ key: d, label: d === today ? t('shelfToday') : weekdayLong(d, locale) })), { key: BACKLOG, label: t('shelfInbox') }]
-    .map((g) => ({ ...g, tasks: openTasksOf(tasks, g.key).filter((x) => !boxed.has(x.id)) }))
+    // What belongs to the hidden space comes last in its group, pale.
+    .map((g) => ({ ...g, tasks: [...openTasksOf(tasks, g.key), ...openTasksOf(fadedTasks, g.key)].filter((x) => !boxed.has(x.id)) }))
     .filter((g) => g.tasks.length > 0)
   return (
     // Beside the grid on wide screens. On narrow ones a strip above it that scrolls sideways, so the grid keeps its height.
@@ -62,18 +89,22 @@ function TaskShelf({ days, onAuto, message }: { days: ISODate[]; onAuto: (task: 
           {message}
         </p>
       </div>
-      <div className="mt-2 min-h-0 flex-1 px-3 pb-3 max-lg:flex max-lg:gap-4 max-lg:overflow-x-auto lg:space-y-3 lg:overflow-y-auto">
+      <div className="mt-2 min-h-0 flex-1 px-3 pb-2 max-lg:flex max-lg:gap-4 max-lg:overflow-x-auto lg:space-y-3 lg:overflow-y-auto">
         {groups.length === 0 && <p className="text-sm text-muted">{t('shelfEmpty')}</p>}
         {groups.map((g) => (
           <div key={g.key} className="max-lg:shrink-0">
             <h3 className="mb-1 text-xs font-medium text-muted">{g.label}</h3>
             <ul className="max-lg:flex max-lg:gap-1.5 lg:space-y-1.5" aria-label={g.label}>
               {g.tasks.map((task) => (
-                <ShelfTask key={task.id} task={task} onAuto={onAuto} />
+                <ShelfTask key={task.id} task={task} onAuto={onAuto} faded={pale.has(task.id)} />
               ))}
             </ul>
           </div>
         ))}
+      </div>
+      {/* New tasks without leaving the calendar: they wait in the inbox until they are dragged onto a time. */}
+      <div className="px-3 pb-3">
+        <QuickAdd plannedFor={null} compact placeholder={t('shelfAdd')} />
       </div>
     </section>
   )
@@ -83,7 +114,7 @@ function TaskShelf({ days, onAuto, message }: { days: ISODate[]; onAuto: (task: 
 export function CalendarView() {
   const t = useTranslations('calendar')
   const locale = useLocale()
-  const { today, settings, tasks, blocks, allBlocks } = useData()
+  const { today, settings, allTasks, allBlocks } = useData()
   const [offset, setOffset] = useState(0)
   const [adding, setAdding] = useState<{ start: number; end: number } | null>(null)
   const [syncing, setSyncing] = useState<'idle' | 'busy' | 'failed'>('idle')
@@ -92,7 +123,7 @@ export function CalendarView() {
   const ui = useAppUI()
   const drop = useTimelineDrop(HOUR)
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }))
-  const dragTask = dragId ? tasks.find((x) => x.id === dragId) : undefined
+  const dragTask = dragId ? allTasks.find((x) => x.id === dragId) : undefined
   // Without a client id there is nothing to sync yet: the button then leads to the settings.
   const sync = () => {
     if (!settings.googleClientId) return ui.openSettings()
@@ -119,12 +150,12 @@ export function CalendarView() {
     // Busy is busy: appointments of the hidden space block their time as well.
     const slot = nextFreeSlot(allBlocks, rangeDays(first, 7), length, (d) => (d === today ? Math.max(PLAN_FROM, now) : PLAN_FROM), PLAN_TO)
     if (!slot) return setMessage(t('autoNone', { title: task.title }))
-    void boxTask(task, blocks, slot)
+    void boxTask(task, allBlocks, slot)
     setMessage(t('autoDone', { title: task.title, day: slot.day === today ? t('shelfToday') : fmtDate(slot.day, locale, { weekday: 'long', day: 'numeric', month: 'short' }), time: `${fmtTime(slot.startMin)}–${fmtTime(slot.endMin)}` }))
   }
 
   return (
-    <div className="flex h-[calc(100vh-11rem)] min-h-[32rem] flex-col lg:h-[calc(100vh-5.5rem)]">
+    <div className="flex h-[calc(100vh-11rem)] min-h-[32rem] flex-col max-lg:min-h-[46rem] lg:h-[calc(100vh-5.5rem)]">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted">{t('week', { week: isoWeek(days[3]) })}</p>

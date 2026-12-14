@@ -82,12 +82,13 @@ function WeekStrip({ day, onPick }: { day: ISODate; onPick: (d: ISODate) => void
 function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
   const t = useTranslations('day')
   const b = useTranslations('block')
-  const { blocks, allTasks, projectById } = useData()
+  const { blocks, fadedBlocks, allTasks, projectById } = useData()
   const [editing, setEditing] = useState<CalendarBlock | null>(null)
+  const pale = new Set(fadedBlocks.map((x) => x.id))
   // A task let go here gets the next free time of the day.
   const { setNodeRef, isOver } = useDroppable({ id: `agenda:${day}`, data: { type: 'agenda', day } })
   const dragging = useDndContext().active !== null
-  const items = blocksOfDay(blocks, day).sort((x, y) => x.startMin - y.startMin)
+  const items = blocksOfDay([...blocks, ...fadedBlocks], day).sort((x, y) => x.startMin - y.startMin)
   return (
     <section ref={setNodeRef} aria-labelledby="agenda-title" className={cx('rounded-2xl border bg-surface p-4 transition-colors', isOver ? 'border-accent-ink bg-accent-soft/60' : dragging ? 'border-dashed border-line-strong' : 'border-line')}>
       <div className="mb-2 flex items-center justify-between">
@@ -114,7 +115,8 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
                 <button
                   type="button"
                   onClick={() => setEditing(item)}
-                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', done && 'hatch-done')}
+                  data-faded={pale.has(item.id) ? '' : undefined}
+                  className={cx('flex w-full items-baseline gap-3 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm', done && 'hatch-done', pale.has(item.id) && 'faded')}
                   style={{ borderColor: color, backgroundColor: external && !own ? 'color-mix(in srgb, var(--muted) 14%, var(--surface))' : `color-mix(in srgb, ${color} ${done ? 12 : 20}%, var(--surface))`, ['--hatch' as string]: color }}
                 >
                   <span className="tnum shrink-0 text-xs text-muted">
@@ -216,7 +218,7 @@ export function DayView() {
   const t = useTranslations('day')
   const c = useTranslations('common')
   const locale = useLocale()
-  const { today, tasks, entries, blocks, projects, projectById, settings, allTasks, allProjects, allBlocks, collections, allCollections, locale: language } = useData()
+  const { today, tasks, entries, blocks, projects, projectById, settings, allTasks, allProjects, allBlocks, fadedTasks, fadedBlocks, collections, allCollections, locale: language } = useData()
   const ui = useAppUI()
   const now = useNow()
   const [picked, setPicked] = useState<ISODate | null>(null)
@@ -248,12 +250,16 @@ export function DayView() {
   const open = allOpen.filter(match)
   const done = allDone.filter(match)
   const inbox = openTasksOf(tasks, BACKLOG)
+  // The hidden half of life stays in sight, pale, below what counts right now.
+  const fadedDay = [...openTasksOf(fadedTasks, day), ...doneTasksOf(fadedTasks, day)]
+  const fadedInbox = openTasksOf(fadedTasks, BACKLOG)
+  const hiddenName = settings.space === 'work' ? c('private') : c('work')
   const tracked = trackedByTask(entries, now)
   const runningTaskId = runningEntry(entries)?.taskId
   const activeProjects = projects.filter((p) => p.status === 'active')
   const filterProject = projectById.get(filter)
   const dragTask = dragId ? tasks.find((x) => x.id === dragId) : undefined
-  const dayBlocks = blocksOfDay(blocks, day)
+  const dayBlocks = blocksOfDay(fadedBlocks.length ? [...blocks, ...fadedBlocks] : blocks, day)
   const boxOf = new Map(dayBlocks.filter((p) => p.item.taskId).map((p) => [p.item.taskId as string, p]))
   const unboxed = allOpen.filter((x) => !boxOf.has(x.id))
   const total = allOpen.length + allDone.length
@@ -371,7 +377,7 @@ export function DayView() {
                 ))}
               </ul>
             </SortableContext>
-            {open.length === 0 && done.length === 0 && (
+            {open.length === 0 && done.length === 0 && fadedDay.length === 0 && (
               <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
                 <p className="font-medium">{filter === 'all' ? t('emptyTitle') : t('emptyFiltered')}</p>
                 {filter === 'all' && <p className="mt-1 text-sm text-muted">{t('emptyText')}</p>}
@@ -390,6 +396,17 @@ export function DayView() {
               <ul className="space-y-2">
                 {done.map((task) => (
                   <TaskCard key={task.id} {...card(task)} />
+                ))}
+              </ul>
+            </>
+          )}
+
+          {fadedDay.length > 0 && (
+            <>
+              <h3 className="mt-8 mb-2 text-sm font-medium text-muted">{t('fadedTitle', { space: hiddenName })}</h3>
+              <ul className="space-y-2" aria-label={t('fadedTitle', { space: hiddenName })}>
+                {fadedDay.map((task) => (
+                  <TaskCard key={task.id} faded {...card(task)} />
                 ))}
               </ul>
             </>
@@ -433,6 +450,13 @@ export function DayView() {
               </ul>
             </SortableContext>
           </DropList>
+          {fadedInbox.length > 0 && (
+            <ul className="mt-2 space-y-2" aria-label={t('fadedTitle', { space: hiddenName })}>
+              {fadedInbox.map((task) => (
+                <TaskCard key={task.id} compact faded {...card(task)} />
+              ))}
+            </ul>
+          )}
           <div className="mt-2">
             <QuickAdd plannedFor={null} compact placeholder={t('inboxAdd')} />
           </div>

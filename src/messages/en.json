@@ -88,7 +88,8 @@
     "layoutAdd": "Show:",
     "layoutReset": "Reset",
     "layoutDone": "Done",
-    "agendaDrop": "Let go here: next free time"
+    "agendaDrop": "Let go here: next free time",
+    "fadedTitle": "{space} · hidden"
   },
   "task": {
     "dialogTitle": "Task",
@@ -301,13 +302,18 @@
     "start": "From",
     "end": "To",
     "error": "Please enter a title; the end must be after the start.",
-    "fromGoogle": "This appointment comes from your Google Calendar. Change it there; after the next sync it is updated here.",
+    "fromGoogle": "This appointment comes from your Google Calendar. Change its time and title there; the colour belongs to dayplanner and survives every sync.",
     "trackedThatDay": "Time tracked that day",
     "done": "done",
     "duration": "Duration",
     "color": "Colour",
     "colorNone": "No colour",
-    "colorTask": "The colour applies to the task and all its blocks."
+    "colorTask": "The colour applies to the task and all its blocks.",
+    "colorSameTitle": "For all Google events titled “{title}”, future ones too",
+    "space": "Area",
+    "spaceBoth": "Both",
+    "spaceTask": "The area applies to the task.",
+    "spaceHint": "While its area is hidden, the block stays visible but pale. “Both” is always shown in full."
   },
   "calendar": {
     "week": "Week {week}",
@@ -327,14 +333,16 @@
     "legendDone": "Done",
     "shelfTitle": "Tasks",
     "shelfToggle": "Show tasks without a time beside the calendar",
-    "shelfHint": "Drag a task onto a day and time. If that time is taken, it moves to the nearest gap. The clock gives it the next free time.",
+    "shelfHint": "Drag a task onto a day and time. If the time is taken, it moves to the nearest gap. The clock gives it the next free time, the pencil opens it for editing.",
     "shelfEmpty": "Everything has a time. Open tasks of this week and from the inbox appear here.",
     "shelfToday": "Today",
     "shelfInbox": "Inbox",
     "autoSlot": "Next free time for “{title}”",
     "autoDone": "“{title}”: {day}, {time}",
     "autoNone": "Nothing is free for “{title}” in the next seven days between 8 am and 8 pm.",
-    "shelfHintTouch": "Press and hold, then drag onto a day and time."
+    "shelfHintTouch": "Press and hold, then drag onto a day and time.",
+    "editTask": "Edit “{title}”",
+    "shelfAdd": "New task for the inbox …"
   },
   "plan": {
     "titleAccent": "Plan",

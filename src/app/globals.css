@@ -195,3 +195,17 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* What belongs to the hidden half of life: pale and a little grey, so it steps back without disappearing.
+   Pointing at it or reaching it with the keyboard brings it forward for as long as it is needed. */
+.faded {
+  opacity: 0.38;
+  filter: saturate(0.45);
+  transition: opacity 0.15s, filter 0.15s;
+}
+.faded:hover,
+.faded:focus-within,
+.faded:focus-visible {
+  opacity: 0.9;
+  filter: none;
+}

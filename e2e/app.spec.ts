@@ -86,6 +86,12 @@ test('work and private keep their tasks apart, and each can be hidden', async ({
   await space('Arbeit').click()
   await expect(space('Arbeit')).toHaveAttribute('aria-pressed', 'false')
   await expect(dayList(page).getByRole('listitem')).toHaveCount(0)
+  // Hidden is not gone: the task of the other space stays below, pale, and comes forward under the pointer.
+  const pale = page.getByRole('list', { name: 'Arbeit · ausgeblendet' }).getByRole('listitem')
+  await expect(pale).toHaveText([/Bericht abgeben/])
+  await expect(pale).toHaveCSS('opacity', '0.38')
+  await pale.hover()
+  await expect(pale).toHaveCSS('opacity', '0.9')
   await addTasks(page, 'Einkaufen')
 
   await space('Arbeit').click()
@@ -251,6 +257,108 @@ test('the duration of a task is picked with a click, and its time box follows', 
   await dialog.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByRole('button', { name: 'Konzept, 13:00–14:00' })).toBeVisible()
   await expect(duration).toHaveValue('60')
+})
+
+test('the shelf beside the calendar adds, edits and ticks tasks', async ({ page }) => {
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+  const shelf = page.getByRole('region', { name: 'Aufgaben' })
+  const add = shelf.getByPlaceholder('Neue Aufgabe für den Eingang …')
+  await add.fill('Impressum schreiben 45m')
+  await add.press('Enter')
+  await add.fill('Analytics prüfen')
+  await add.press('Enter')
+  const rows = shelf.getByRole('listitem')
+  await expect(rows).toHaveText([/Impressum schreiben/, /Analytics prüfen/])
+  await expect(rows.first().getByRole('combobox', { name: 'Dauer' })).toHaveValue('45')
+
+  // The pencil opens the task with everything it has.
+  await rows.first().getByRole('button', { name: '„Impressum schreiben“ bearbeiten' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Titel').fill('Impressum fertig schreiben')
+  await dialog.locator('label').filter({ has: page.getByRole('radio', { name: 'Farbe 12', exact: true }) }).click()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(rows.first()).toContainText('Impressum fertig schreiben')
+  await expect(rows.first()).toHaveCSS('border-left-color', 'rgb(134, 168, 79)')
+
+  // Ticked here, it leaves the shelf.
+  await rows.nth(1).getByRole('checkbox', { name: 'Als erledigt abhaken' }).click()
+  await expect(rows).toHaveText([/Impressum fertig schreiben/])
+})
+
+test('an appointment from Google gets a colour here, for all of its title, and keeps it', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  // What a sync would have stored: two events of a series and one other.
+  await page.evaluate(
+    (events) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('dayplanner')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const tx = open.result.transaction('blocks', 'readwrite')
+          for (const e of events) tx.objectStore('blocks').add(e)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    [
+      ['g1', 'Vorlesung', 14, 10],
+      ['g2', 'Vorlesung', 16, 10],
+      ['g3', 'Mensa', 14, 12],
+    ].map(([id, title, day, hour]) => ({ id, taskId: null, title, start: new Date(2026, 11, day as number, hour as number).getTime(), end: new Date(2026, 11, day as number, (hour as number) + 1).getTime(), type: 'external', space: null, source: 'google', externalId: id })),
+  )
+  // Written past the app, so it has to read its data again.
+  await page.reload()
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+  const lectures = page.getByRole('button', { name: /^Vorlesung, / })
+  const lunch = page.getByRole('button', { name: /^Mensa, / })
+  await expect(lectures).toHaveCount(2)
+
+  await lectures.first().press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Vorlesung' })
+  await expect(dialog.getByRole('checkbox')).toBeChecked()
+  await dialog.locator('label').filter({ has: page.getByRole('radio', { name: 'Farbe 6', exact: true }) }).click()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(lectures.first()).toHaveCSS('border-left-color', 'rgb(123, 143, 192)')
+  await expect(lectures.nth(1)).toHaveCSS('border-left-color', 'rgb(123, 143, 192)')
+  await expect(lunch).not.toHaveCSS('border-left-color', 'rgb(123, 143, 192)')
+
+  // One event alone, without the others of its title.
+  await lunch.press('Enter')
+  const one = page.getByRole('dialog', { name: 'Mensa' })
+  await one.getByRole('checkbox').uncheck()
+  await one.locator('label').filter({ has: page.getByRole('radio', { name: 'Farbe 9', exact: true }) }).click()
+  await one.getByRole('button', { name: 'Speichern' }).click()
+  await expect(lunch).toHaveCSS('border-left-color', 'rgb(181, 82, 74)')
+  await page.reload()
+  await expect(lunch).toHaveCSS('border-left-color', 'rgb(181, 82, 74)')
+  await expect(lectures.first()).toHaveCSS('border-left-color', 'rgb(123, 143, 192)')
+})
+
+test('a block is moved to work or private afterwards, and the hidden one stays pale in the calendar', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Sport machen 1h')
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+  const shelf = page.getByRole('region', { name: 'Aufgaben' })
+  await shelf.getByRole('button', { name: /Nächste freie Zeit/ }).click()
+  const block = page.getByRole('button', { name: /^Sport machen, / })
+  await expect(block).not.toHaveAttribute('data-faded', '')
+
+  // The task was created under work; in the block's dialog it moves to private.
+  await block.press('Enter')
+  const edit = page.getByRole('dialog', { name: 'Block bearbeiten' })
+  const area = edit.getByRole('group', { name: 'Bereich' })
+  await expect(area.getByRole('button', { name: 'Arbeit' })).toHaveAttribute('aria-pressed', 'true')
+  await area.getByRole('button', { name: 'Privat' }).click()
+  await edit.getByRole('button', { name: 'Speichern' }).click()
+  // Only work is on screen: the block is still there, pale.
+  await expect(block).toHaveAttribute('data-faded', '')
+  await expect(block).toHaveCSS('opacity', '0.38')
+
+  // With private shown as well it is back in full.
+  await page.getByRole('group', { name: 'Bereich' }).first().getByRole('button', { name: 'Privat', exact: true }).click()
+  await expect(block).not.toHaveAttribute('data-faded', '')
 })
 
 test('a task dropped on the appointments gets the next free time', async ({ page }) => {

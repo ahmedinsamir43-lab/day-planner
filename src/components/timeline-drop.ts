@@ -50,7 +50,8 @@ const pointerY = (e: Event): number | null => {
     as long as its estimate says; where that time is taken, it moves to the nearest gap. The preview shows
     the result before the task is let go. Needs a grid with `droppable` inside the same drag context. */
 export function useTimelineDrop(hourHeight: number) {
-  const { tasks, blocks } = useData()
+  // Everything, the hidden space included: its tasks can be dragged too, and its blocks take their time.
+  const { allTasks: tasks, allBlocks: blocks } = useData()
   const [preview, setPreview] = useState<DropPreview | null>(null)
 
   const slotOf = (e: DragMoveEvent | DragOverEvent | DragEndEvent): { task: Task; slot: Slot } | null => {

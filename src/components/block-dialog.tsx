@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useData } from '@/lib/data'
 import { atMinutes, fmtMinutes, fmtTime, minutesOfDay, parseTime, toISO } from '@/lib/dates'
 import { repo } from '@/lib/repo'
-import { PROJECT_COLORS, type CalendarBlock } from '@/lib/types'
+import { PROJECT_COLORS, type CalendarBlock, type Space } from '@/lib/types'
 import { DurationChips } from './duration'
 import { Button, Dialog, Field, inputClass, Segmented, Swatches } from './ui'
 
@@ -25,11 +25,20 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
   const [error, setError] = useState(false)
   // Undefined until a colour is picked here: until then the dialog shows the one that applies.
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
+  const [sameTitle, setSameTitle] = useState(true)
+  // Undefined until a space is picked here, like the colour.
+  const [spacePicked, setSpacePicked] = useState<Space | null | undefined>(undefined)
   const choices = tasks.filter((x) => x.status === 'open' || x.id === block?.taskId).sort((a, b) => a.title.localeCompare(b.title))
   const linked = type === 'planned' && taskId ? tasks.find((x) => x.id === taskId) : undefined
 
   // With a task the block wears the task's colour, so that is the one edited here; without one, its own.
   const color = picked !== undefined ? picked : linked ? (linked.color ?? null) : (block?.color ?? null)
+
+  // The half of life it belongs to. With a task that is the task's (or its project's); without one the block's own,
+  // where null means both: an appointment takes its time whatever is on screen.
+  const ownSpace = block ? block.space : type === 'external' || settings.space === 'all' ? null : settings.space
+  const lockedSpace = linked?.projectId ? linked.space : undefined
+  const space = lockedSpace ?? (spacePicked !== undefined ? spacePicked : linked ? linked.space : ownSpace)
 
   const startMin = parseTime(start)
   const endMin = parseTime(end)
@@ -48,10 +57,10 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
     if (!date || s === null || e === null || e <= s) return setError(true)
     const name = (linked?.title ?? title).trim()
     if (!name) return setError(true)
-    // An appointment takes time in both halves of life; a planned block belongs to the one on screen.
-    const space = type === 'external' || settings.space === 'all' ? null : settings.space
-    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e), space: block ? block.space : space, color: linked ? null : color }
+    // A block of a task is shown with its task, so its own space only matters without one.
+    const data = { title: name, type, taskId: linked?.id ?? null, start: atMinutes(date, s), end: atMinutes(date, e), space: linked ? ownSpace : space, color: linked ? null : color }
     if (linked && picked !== undefined) await repo.updateTask(linked.id, { color: picked })
+    if (linked && !lockedSpace && spacePicked) await repo.updateTask(linked.id, { space: spacePicked })
     if (block) await repo.updateBlock(block.id, data)
     else await repo.addBlock(data)
     onClose()
@@ -64,11 +73,28 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
           {start} – {end}
         </p>
         <p className="mt-3 text-sm text-muted">{t('fromGoogle')}</p>
-        <div className="mt-5 flex justify-end">
-          <Button variant="primary" onClick={onClose}>
-            {c('close')}
-          </Button>
-        </div>
+        {/* Time and title belong to Google; the colour is dayplanner's own and survives every sync. */}
+        <form
+          className="mt-5 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void (picked === undefined ? Promise.resolve() : repo.colorGoogleEvent(block.id, picked, sameTitle)).then(onClose)
+          }}
+        >
+          <Swatches legend={t('color')} name="block-color" colors={PROJECT_COLORS} value={color} onChange={setPicked} noneLabel={t('colorNone')} />
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={sameTitle} onChange={(e) => setSameTitle(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+            <span>{t('colorSameTitle', { title: block.title })}</span>
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={onClose}>
+              {c('cancel')}
+            </Button>
+            <Button variant="primary" type="submit">
+              {c('save')}
+            </Button>
+          </div>
+        </form>
       </Dialog>
     )
   }
@@ -129,6 +155,18 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
         <div>
           <Swatches legend={t('color')} name="block-color" colors={PROJECT_COLORS} value={color} onChange={setPicked} noneLabel={linked ? (linked.projectId ? task('colorOfProject') : task('colorNone')) : t('colorNone')} />
           {linked && <p className="mt-1.5 text-xs text-muted">{t('colorTask')}</p>}
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-muted">{t('space')}</p>
+          <div className={lockedSpace ? 'pointer-events-none opacity-60' : undefined}>
+            <Segmented<'work' | 'private' | 'both'>
+              label={t('space')}
+              value={space ?? 'both'}
+              onChange={(v) => setSpacePicked(v === 'both' ? null : v)}
+              options={[{ value: 'work' as const, label: c('work') }, { value: 'private' as const, label: c('private') }, ...(linked ? [] : [{ value: 'both' as const, label: t('spaceBoth') }])]}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-muted">{lockedSpace ? task('spaceFromProject') : linked ? t('spaceTask') : t('spaceHint')}</p>
         </div>
         {error && (
           <p role="alert" className="text-sm text-danger">

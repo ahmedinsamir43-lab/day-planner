@@ -410,18 +410,44 @@ export function makeRepo(db: PlannerDB) {
     async applyGoogleEvents(incoming: IncomingEvent[], from: number, to: number, now = Date.now()): Promise<{ added: number; updated: number; removed: number }> {
       return db.transaction('rw', db.blocks, db.settings, async () => {
         const existing = await db.blocks.where('source').equals('google').toArray()
+        const row = await db.settings.get('settings')
+        const colors = row?.googleColors ?? {}
         const { add, update, remove } = reconcileEvents(existing, incoming, from, to)
-        for (const e of add) await db.blocks.add({ id: uid(), taskId: null, title: e.title, start: e.start, end: e.end, type: 'external', space: null, source: 'google', externalId: e.externalId })
+        // A colour picked here is not Google's to change: updates touch title and time only, new events take the colour of their title.
+        for (const e of add) await db.blocks.add({ id: uid(), taskId: null, title: e.title, start: e.start, end: e.end, type: 'external', space: null, source: 'google', externalId: e.externalId, color: colors[e.title] ?? null })
         for (const { id, ...patch } of update) await db.blocks.update(id, patch)
         await db.blocks.bulkDelete(remove)
-        const row = await db.settings.get('settings')
         if (row) await db.settings.update('settings', { googleSyncedAt: now })
         else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, googleSyncedAt: now })
         return { added: add.length, updated: update.length, removed: remove.length }
       })
     },
 
-    /** Removes everything that came from Google and forgets the last sync. */
+    /** Gives a Google event a colour of its own; null takes it away. With sameTitle every Google event
+        of that title gets it, and so do the ones a later sync brings. */
+    async colorGoogleEvent(id: string, color: string | null, sameTitle: boolean): Promise<void> {
+      await db.transaction('rw', db.blocks, db.settings, async () => {
+        const block = await db.blocks.get(id)
+        if (!block || block.source !== 'google') return
+        if (!sameTitle) {
+          await db.blocks.update(id, { color })
+          return
+        }
+        await db.blocks
+          .where('source')
+          .equals('google')
+          .filter((b) => b.title === block.title)
+          .modify({ color })
+        const row = await db.settings.get('settings')
+        const googleColors = { ...(row?.googleColors ?? {}) }
+        if (color) googleColors[block.title] = color
+        else delete googleColors[block.title]
+        if (row) await db.settings.update('settings', { googleColors })
+        else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, googleColors })
+      })
+    },
+
+    /** Removes everything that came from Google and forgets the last sync. The colours by title stay for a later reconnect. */
     async disconnectGoogle(): Promise<void> {
       await db.transaction('rw', db.blocks, db.settings, async () => {
         await db.blocks.where('source').equals('google').delete()

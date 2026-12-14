@@ -79,7 +79,8 @@ export function optionsOf(items: Item[], fieldId: string): string[] {
 export function tagColor(value: string): string {
   let hash = 0
   for (const ch of value.trim().toLowerCase()) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0
-  return PROJECT_COLORS[hash % PROJECT_COLORS.length]
+  // The first eight only: a tag keeps the colour it always had, however long the palette grows.
+  return PROJECT_COLORS[hash % 8]
 }
 
 /** Does the entry contain the search words, in its title, note, link or any text value? */

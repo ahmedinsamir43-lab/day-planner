@@ -52,6 +52,8 @@ interface CardProps {
   compact?: boolean
   /** Small text in the second line, e.g. the time a task is boxed for or the day it is planned. */
   note?: string
+  /** Belongs to the hidden space: still there and usable, but pale until the pointer or the keyboard reaches it. */
+  faded?: boolean
   /** Rendered inside the drag overlay: looks lifted, takes no input. */
   overlay?: boolean
   rootRef?: Ref<HTMLLIElement>
@@ -62,7 +64,7 @@ interface CardProps {
 }
 
 /** A task: the title on the first line; below it the tick box, its project, the time and the timer. */
-export function TaskCard({ task, project, trackedMs, running, selected, compact, note, overlay, rootRef, style, handleRef, handleProps, dragging }: CardProps) {
+export function TaskCard({ task, project, trackedMs, running, selected, compact, note, faded, overlay, rootRef, style, handleRef, handleProps, dragging }: CardProps) {
   const t = useTranslations('task')
   const ui = useAppUI()
   const [completing, setCompleting] = useState(false)
@@ -76,13 +78,16 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
       // A colour of its own tints the whole card, so it stands out in the list.
       style={{ ...style, ['--hatch' as string]: color ?? 'var(--muted)', ...(task.color && !running ? { backgroundColor: `color-mix(in srgb, ${task.color} 11%, var(--surface))` } : null) }}
       data-task-id={task.id}
+      data-faded={faded ? '' : undefined}
       aria-current={selected ? 'true' : undefined}
       className={cx(
         'group relative overflow-hidden rounded-xl border transition-[border-color,background-color,box-shadow,opacity]',
         compact ? 'py-2 pr-1.5 pl-3.5' : 'py-2.5 pr-2 pl-4',
         running ? 'border-accent bg-accent-soft' : selected ? 'border-line-strong bg-surface' : 'border-line bg-surface',
         selected && 'shadow-[0_0_0_3px_var(--accent-soft)]',
-        done && !completing && 'hatch-done opacity-70',
+        done && !completing && !faded && 'hatch-done opacity-70',
+        done && !completing && faded && 'hatch-done',
+        faded && 'faded',
         done && 'is-done',
         completing && 'is-completing',
         dragging && 'opacity-30',
@@ -94,7 +99,7 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
         <button type="button" onClick={() => ui.editTask(task.id)} title={t('edit')} className={cx('min-w-0 flex-1 rounded text-left font-medium', compact ? 'text-sm leading-snug' : 'leading-snug')}>
           <span className="strike">{task.title}</span>
         </button>
-        {!done && (
+        {!done && !faded && (
           <button type="button" ref={handleRef} aria-label={t('drag')} title={t('drag')} className="-my-0.5 grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded text-line-strong hover:text-muted active:cursor-grabbing" {...handleProps}>
             <IconGrip size={16} />
           </button>

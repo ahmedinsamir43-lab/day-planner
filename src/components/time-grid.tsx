@@ -40,7 +40,10 @@ function DropColumn({ day, children, className }: { day: ISODate; children: Reac
 export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, className }: { days: ISODate[]; hourHeight?: number; header?: boolean; droppable?: boolean; preview?: DropPreview | null; className?: string }) {
   const t = useTranslations('block')
   const locale = useLocale()
-  const { blocks, entries, allTasks: tasks, projectById, today } = useData()
+  const { blocks: focused, fadedBlocks, entries, allTasks: tasks, projectById, today } = useData()
+  // The blocks of the hidden space stay in the grid, pale: the time is taken either way.
+  const blocks = fadedBlocks.length ? [...focused, ...fadedBlocks] : focused
+  const pale = new Set(fadedBlocks.map((b) => b.id))
   const now = useNow(30_000)
   const scroller = useRef<HTMLDivElement>(null)
   const cols = useRef<HTMLDivElement>(null)
@@ -165,6 +168,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
             <div
               key={b.id}
               data-block-id={b.id}
+              data-faded={pale.has(b.id) ? '' : undefined}
               role="button"
               tabIndex={0}
               aria-label={`${task?.title ?? b.title}, ${fmtTime(startMin)}–${fmtTime(endMin)}${external ? `, ${t('external')}` : ''}${done ? `, ${t('done')}` : ''}`}
@@ -175,7 +179,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
                   setEditing({ block: b })
                 }
               }}
-              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', done && 'hatch-done', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
+              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', done && 'hatch-done', pale.has(b.id) && 'faded', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
               style={{
                 top: px(startMin) + 1,
                 height,
