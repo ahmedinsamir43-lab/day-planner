@@ -262,6 +262,70 @@ describe('Google Calendar', () => {
     await repo.disconnectGoogle()
     expect((await db.blocks.toArray()).map((b) => b.title)).toEqual(['own'])
   })
+
+  it('lists for Google the new blocks ahead, the blocks changed since their last write, and deletions', async () => {
+    const past = (await repo.addBlock({ title: 'yesterday', start: T0 - 24 * 60 * MIN, end: T0 - 23 * 60 * MIN, type: 'planned' })) as string
+    const fresh = (await repo.addBlock({ title: 'new', start: T0, end: T0 + 30 * MIN, type: 'planned' })) as string
+    const synced = (await repo.addBlock({ title: 'synced', start: T0 + 60 * MIN, end: T0 + 90 * MIN, type: 'external' })) as string
+    await repo.markPushed(synced, 'g-synced', T0)
+    let pending = await repo.googlePending(T0 - 60 * MIN)
+    expect(pending.insert.map((b) => b.id)).toEqual([fresh])
+    expect(pending.patch).toEqual([])
+    expect(pending.insert.some((b) => b.id === past)).toBe(false)
+
+    // Moved here: Google has to hear of it. A colour alone is dayplanner's own and stays here.
+    await repo.updateBlock(synced, { color: '#c9755f' }, T0 + 1)
+    expect((await repo.googlePending(T0 - 60 * MIN)).patch).toEqual([])
+    await repo.updateBlock(synced, { start: T0 + 75 * MIN, end: T0 + 105 * MIN }, T0 + 2)
+    pending = await repo.googlePending(T0 - 60 * MIN)
+    expect(pending.patch.map((b) => b.id)).toEqual([synced])
+    await repo.markPushed(synced, 'g-synced', T0 + 3)
+    expect((await repo.googlePending(T0 - 60 * MIN)).patch).toEqual([])
+
+    // Deleted here: its event is remembered until Google has been told.
+    await repo.deleteBlock(synced)
+    pending = await repo.googlePending(T0 - 60 * MIN)
+    expect(pending.deleted).toEqual(['g-synced'])
+    await repo.clearGoogleDeleted(['g-synced'])
+    expect((await repo.googlePending(T0 - 60 * MIN)).deleted).toEqual([])
+  })
+
+  it("remembers the events of a deleted task's time boxes for Google", async () => {
+    const task = await add('Bericht')
+    const box = (await repo.addBlock({ title: 'Bericht', taskId: task, start: T0, end: T0 + 30 * MIN, type: 'planned' })) as string
+    await repo.markPushed(box, 'g-box', T0)
+    await repo.deleteTask(task)
+    expect((await readSettings(db)).googleDeleted).toEqual(['g-box'])
+  })
+
+  it('lets dayplanner blocks follow their events at Google, and removes those deleted there', async () => {
+    const moved = (await repo.addBlock({ title: 'moved', start: T0, end: T0 + 30 * MIN, type: 'planned' })) as string
+    const gone = (await repo.addBlock({ title: 'gone', start: T0 + 60 * MIN, end: T0 + 90 * MIN, type: 'planned' })) as string
+    const busy = (await repo.addBlock({ title: 'busy', start: T0 + 120 * MIN, end: T0 + 150 * MIN, type: 'planned' })) as string
+    for (const [id, ext] of [[moved, 'g1'], [gone, 'g2'], [busy, 'g3']]) await repo.markPushed(id, ext, T0)
+    // Changed here during the sync: that change wins until the next one.
+    await repo.updateBlock(busy, { title: 'busy, renamed' }, T0 + 10)
+    const result = await repo.applyOwnEvents(
+      [
+        { blockId: moved, externalId: 'g1', title: 'moved at Google', start: T0 + 15 * MIN, end: T0 + 45 * MIN },
+        { blockId: busy, externalId: 'g3', title: 'busy', start: T0 + 120 * MIN, end: T0 + 150 * MIN },
+      ],
+      ...span,
+      T0 + 5,
+    )
+    expect(result).toEqual({ updated: 1, removed: 1 })
+    expect(await db.blocks.get(gone)).toBeUndefined()
+    expect(await db.blocks.get(moved)).toMatchObject({ title: 'moved at Google', start: T0 + 15 * MIN })
+    expect(await db.blocks.get(busy)).toMatchObject({ title: 'busy, renamed' })
+  })
+
+  it('does not undo a change made here to a Google event before Google has heard of it', async () => {
+    await repo.applyGoogleEvents([ev('a', T0)], ...span, T0)
+    const [a] = await db.blocks.toArray()
+    await repo.updateBlock(a.id, { start: T0 + 60 * MIN, end: T0 + 90 * MIN }, T0 + 1)
+    await repo.applyGoogleEvents([ev('a', T0)], ...span, T0 + 2)
+    expect((await db.blocks.get(a.id))?.start).toBe(T0 + 60 * MIN)
+  })
 })
 
 describe('settings and backup', () => {
