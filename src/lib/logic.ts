@@ -271,6 +271,14 @@ export function autoPlan(tasks: Task[], blocks: CalendarBlock[], day: ISODate, f
   return out
 }
 
+/* ---------- colours ---------- */
+
+/** The colour a task shows: its own, otherwise the one of its project. */
+export function taskColor(task: Pick<Task, 'color' | 'projectId'> | undefined, projectById: Map<string, Project>): string | undefined {
+  if (!task) return undefined
+  return task.color || (task.projectId ? projectById.get(task.projectId)?.color : undefined)
+}
+
 /* ---------- placing one task on the timeline ---------- */
 
 type Span = { startMin: number; endMin: number }

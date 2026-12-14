@@ -27,6 +27,8 @@ export interface Task {
   /** Free text: details, or the text read from a pasted screenshot. */
   note: string
   estimateMin: number | null
+  /** Its own colour, one of PROJECT_COLORS. Without one the task shows the colour of its project. */
+  color?: string | null
   status: 'open' | 'done'
   /** Position inside its day (or inside the inbox). Lower comes first. */
   sortIndex: number
@@ -171,5 +173,5 @@ export const DEFAULT_SETTINGS: Settings = {
   googleSyncedAt: null,
 }
 
-/** Muted, earthy colours for projects; they sit calmly on both the light and the dark theme. */
+/** Muted, earthy colours for projects and tasks; they sit calmly on both the light and the dark theme. */
 export const PROJECT_COLORS = ['#c9755f', '#d39a4a', '#a8a352', '#6f9a6a', '#5f9aa0', '#7b8fc0', '#a67fb5', '#9a948a']

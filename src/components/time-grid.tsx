@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useData, useNow } from '@/lib/data'
 import { atMinutes, dayOfMonth, dayStart, fmtClock, fmtHours, fmtMinutes, fmtTime, minutesOfDay, toISO, weekdayShort } from '@/lib/dates'
-import { blocksOfDay, clipToDay, daySplit } from '@/lib/logic'
+import { blocksOfDay, clipToDay, daySplit, taskColor } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { CalendarBlock, ISODate } from '@/lib/types'
 import { BlockDialog } from './block-dialog'
@@ -144,7 +144,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
       <>
         {strips.map(({ e, startMin, endMin }) => {
           const task = taskById.get(e.taskId)
-          const color = task?.projectId ? projectById.get(task.projectId)?.color : undefined
+          const color = taskColor(task, projectById)
           return (
             <div
               key={e.id}
@@ -157,7 +157,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
         {blocksOfDay(shown, day).map(({ item: b, startMin, endMin, col, cols: n }) => {
           const task = b.taskId ? taskById.get(b.taskId) : undefined
           const external = b.type === 'external'
-          const color = external ? 'var(--line-strong)' : ((task?.projectId ? projectById.get(task.projectId)?.color : undefined) ?? 'var(--muted)')
+          const color = external ? 'var(--line-strong)' : (taskColor(task, projectById) ?? 'var(--muted)')
           const height = Math.max(px(SNAP) - 2, px(endMin - startMin) - 2)
           const done = task?.status === 'done'
           return (

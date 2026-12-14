@@ -27,7 +27,7 @@ function ShelfTask({ task, onAuto }: { task: Task; onAuto: (task: Task) => void 
   const project = task.projectId ? projectById.get(task.projectId) : undefined
   return (
     <li ref={setNodeRef} {...listeners} data-shelf-task={task.id} className={cx('flex cursor-grab touch-manipulation items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1 pl-2.5 select-none [-webkit-touch-callout:none] active:cursor-grabbing max-lg:w-56 max-lg:shrink-0', isDragging && 'opacity-40')}>
-      <Dot color={project?.color} />
+      <Dot color={task.color || project?.color} />
       <button type="button" onClick={() => ui.editTask(task.id)} className="min-w-0 flex-1 truncate rounded text-left text-sm font-medium">
         {task.title}
       </button>

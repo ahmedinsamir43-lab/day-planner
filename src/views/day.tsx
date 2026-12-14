@@ -16,7 +16,7 @@ import { Button, cx, Dot, IconButton, MenuItem, Popover, Segmented } from '@/com
 import { addWidget, cleanLayout, collectionOf, hiddenWidgets, removeWidget, REQUIRED, shiftWidget, switchColumn, type Column } from '@/lib/dashboard'
 import { useData, useNow } from '@/lib/data'
 import { addDays, atMinutes, dayMonthLong, dayOfMonth, fmtHours, fmtMinutes, fmtTime, minutesOfDay, rangeDays, startOfWeek, weekdayLong, weekdayShort } from '@/lib/dates'
-import { autoPlan, BACKLOG, blocksOfDay, nextFreeSlot, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
+import { autoPlan, BACKLOG, blocksOfDay, nextFreeSlot, taskColor, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { demoData } from '@/lib/seed'
 import { DEFAULT_DASHBOARD, type CalendarBlock, type DayLayout, type ISODate, type Task } from '@/lib/types'
@@ -107,7 +107,7 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
             const task = item.taskId ? allTasks.find((x) => x.id === item.taskId) : undefined
             const external = item.type === 'external'
             const done = task?.status === 'done'
-            const color = external ? 'var(--line-strong)' : ((task?.projectId ? projectById.get(task.projectId)?.color : undefined) ?? 'var(--muted)')
+            const color = external ? 'var(--line-strong)' : (taskColor(task, projectById) ?? 'var(--muted)')
             return (
               <li key={item.id}>
                 <button

@@ -7,7 +7,7 @@ import { IconLeft, IconRight } from '@/components/icons'
 import { Button, cx, Dot, IconButton } from '@/components/ui'
 import { useData, useNow } from '@/lib/data'
 import { addDays, dayEnd, dayOfMonth, dayStart, fmtClock, fmtDate, fmtHours, isoWeek, rangeDays, startOfWeek, weekdayLong, weekdayShort } from '@/lib/dates'
-import { hourTicks, reviewDays, timeSplit, trackedByTask, type DayReview } from '@/lib/logic'
+import { hourTicks, reviewDays, taskColor, timeSplit, trackedByTask, type DayReview } from '@/lib/logic'
 import type { Space } from '@/lib/types'
 
 const HOUR_MS = 3_600_000
@@ -274,7 +274,7 @@ export function ReviewView() {
                     return (
                       <li key={task.id}>
                         <button type="button" onClick={() => ui.editTask(task.id)} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm hover:bg-surface-2">
-                          <Dot color={task.projectId ? projectById.get(task.projectId)?.color : null} />
+                          <Dot color={taskColor(task, projectById)} />
                           <span className="min-w-0 flex-1 truncate">{task.title}</span>
                           {ms > 0 && <span className="tnum shrink-0 text-xs text-muted">{fmtClock(ms)}</span>}
                         </button>

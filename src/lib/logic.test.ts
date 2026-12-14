@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, atMinutes, fmtClock, fmtHours, fmtMinutes, isoWeek, parseTime, startOfWeek } from './dates'
-import { autoPlan, BACKLOG, freeSlot, nextFreeSlot, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
+import { autoPlan, BACKLOG, freeSlot, nextFreeSlot, taskColor, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
 import type { CalendarBlock, Project, Task, TimeEntry } from './types'
 
 const MON = '2026-12-14'
@@ -231,6 +231,18 @@ describe('review', () => {
     expect(hourTicks(3.2)).toEqual([0, 1, 2, 3, 4])
     expect(hourTicks(7)).toEqual([0, 2, 4, 6, 8])
     expect(hourTicks(9.5)).toEqual([0, 3, 6, 9, 12])
+  })
+})
+
+describe('the colour of a task', () => {
+  const byId = new Map([['Relaunch', { ...project('Relaunch'), color: '#111111' }]])
+
+  it('is its own colour, otherwise the one of its project', () => {
+    expect(taskColor(task('a', { color: '#c9755f', projectId: 'Relaunch' }), byId)).toBe('#c9755f')
+    expect(taskColor(task('b', { projectId: 'Relaunch' }), byId)).toBe('#111111')
+    expect(taskColor(task('c', { color: null, projectId: 'Relaunch' }), byId)).toBe('#111111')
+    expect(taskColor(task('d'), byId)).toBeUndefined()
+    expect(taskColor(undefined, byId)).toBeUndefined()
   })
 })
 

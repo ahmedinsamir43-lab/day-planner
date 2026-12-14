@@ -8,9 +8,9 @@ import { fmtClock } from '@/lib/dates'
 import { db } from '@/lib/db'
 import { BACKLOG, entryMs } from '@/lib/logic'
 import { repo } from '@/lib/repo'
-import type { Space, Task } from '@/lib/types'
+import { PROJECT_COLORS, type Space, type Task } from '@/lib/types'
 import { IconTrash } from './icons'
-import { Button, cx, Dialog, Field, IconButton, inputClass, Segmented } from './ui'
+import { Button, cx, Dialog, Field, IconButton, inputClass, Segmented, Swatches } from './ui'
 
 /** A pasted image, shown from the database. */
 export function BlobImage({ blob, alt, className }: { blob: Blob; alt: string; className?: string }) {
@@ -41,6 +41,7 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
   const [estimate, setEstimate] = useState(task.estimateMin?.toString() ?? '')
   const [plannedFor, setPlannedFor] = useState(task.plannedFor ?? '')
   const [note, setNote] = useState(task.note)
+  const [color, setColor] = useState<string | null>(task.color ?? null)
   const [confirm, setConfirm] = useState(false)
   const images = useLiveQuery(() => db.attachments.where('taskId').equals(task.id).toArray(), [task.id])
   const own = useMemo(() => allEntries.filter((e) => e.taskId === task.id).sort((a, b) => b.start - a.start), [allEntries, task.id])
@@ -55,7 +56,7 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
     const name = title.trim()
     if (!name) return
     const min = Number(estimate)
-    await repo.updateTask(task.id, { title: name, projectId: project?.id ?? null, space: effectiveSpace, note: note.trim(), estimateMin: estimate.trim() && Number.isFinite(min) && min > 0 ? Math.round(min) : null })
+    await repo.updateTask(task.id, { title: name, projectId: project?.id ?? null, space: effectiveSpace, note: note.trim(), color, estimateMin: estimate.trim() && Number.isFinite(min) && min > 0 ? Math.round(min) : null })
     if ((task.plannedFor ?? '') !== plannedFor) await repo.sendTask(task.id, plannedFor || BACKLOG)
     onClose()
   }
@@ -105,9 +106,10 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
             <input type="date" className={inputClass} value={plannedFor} onChange={(e) => setPlannedFor(e.target.value)} />
           </Field>
           <Field label={t('estimate')}>
-            <input type="number" min={1} step={5} inputMode="numeric" className={inputClass} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
+            <input type="number" min={1} step={1} inputMode="numeric" className={inputClass} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
           </Field>
         </div>
+        <Swatches legend={t('color')} name="task-color" colors={PROJECT_COLORS} value={color} onChange={setColor} noneLabel={project ? t('colorOfProject') : t('colorNone')} />
         <Field label={t('note')}>
           <textarea className={cx(inputClass, 'h-20 resize-y py-2')} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>

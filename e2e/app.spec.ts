@@ -156,6 +156,38 @@ test('tasks are dragged from the list into the calendar, around what is already 
   await expect(dayList(page).getByRole('listitem')).toHaveText([/Anruf/])
 })
 
+test('a task gets a colour of its own, shown on the card and in the schedule', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Konzept 1h')
+  const card = dayList(page).getByRole('listitem').first()
+  await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '')
+
+  await card.getByRole('button', { name: 'Konzept' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Aufgabe', exact: true })
+  await expect(dialog.getByRole('radio', { name: 'Keine eigene Farbe' })).toBeChecked()
+  // The swatch is what gets clicked; the radio button behind it is only there for keyboards and screen readers.
+  const swatch = (name: string) => dialog.locator('label').filter({ has: page.getByRole('radio', { name, exact: true }) })
+  await swatch('Farbe 6').click()
+  await expect(dialog.getByRole('radio', { name: 'Farbe 6', exact: true })).toBeChecked()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '#7b8fc0')
+
+  // The time block of the task wears the colour too, and it survives a reload.
+  await page.getByRole('button', { name: 'Timeboxing', exact: true }).click()
+  await page.getByRole('button', { name: 'Tag einplanen' }).click()
+  const block = page.getByRole('button', { name: 'Konzept, 08:00–09:00' })
+  await expect(block).toHaveCSS('border-left-color', 'rgb(123, 143, 192)')
+  await page.reload()
+  await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '#7b8fc0')
+
+  // And it can be taken away again.
+  await card.getByRole('button', { name: 'Konzept' }).click()
+  await swatch('Keine eigene Farbe').click()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '')
+})
+
 test('a task dropped on the appointments gets the next free time', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
   await page.reload()

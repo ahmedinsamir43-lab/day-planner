@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '@/lib/data'
-import { runningEntry } from '@/lib/logic'
+import { runningEntry, taskColor } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { useAppUI } from './app-ui'
 import { IconSearch } from './icons'
@@ -73,7 +73,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     for (const task of tasks) {
       if (task.status !== 'open') continue
-      out.push({ id: `t-${task.id}`, group: 'tasks', label: task.title, color: task.projectId ? projectById.get(task.projectId)?.color : null, hint: t('taskHint'), run: () => ui.editTask(task.id) })
+      out.push({ id: `t-${task.id}`, group: 'tasks', label: task.title, color: taskColor(task, projectById) ?? null, hint: t('taskHint'), run: () => ui.editTask(task.id) })
     }
     return out
   }, [entries, projects, tasks, projectById, collections, items, settings.theme, settings.dayMode, settings.space, locale, t, n, c, router, ui])

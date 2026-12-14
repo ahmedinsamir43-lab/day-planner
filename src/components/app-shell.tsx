@@ -70,7 +70,7 @@ function TimerChip({ wide }: { wide?: boolean }) {
   return (
     <div className={cx('flex min-w-0 items-center gap-1 border border-accent bg-accent-soft pr-1', wide ? 'h-11 rounded-xl' : 'h-9 rounded-full')}>
       <Link href="/app/focus/" className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-1 pl-3">
-        <Dot color={project?.color} />
+        <Dot color={task.color || project?.color} />
         {wide && <span className="min-w-0 flex-1 truncate text-sm">{task.title}</span>}
         <span role="timer" aria-label={t('running')} className="tnum text-sm font-semibold">
           {fmtClock(trackedByTask(allEntries, now).get(task.id) ?? 0)}

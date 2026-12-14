@@ -110,7 +110,10 @@
     "tracked": "Tracked time",
     "noEntries": "No time tracked yet.",
     "running": "running",
-    "deleteEntry": "Delete time entry"
+    "deleteEntry": "Delete time entry",
+    "color": "Colour",
+    "colorNone": "No colour of its own",
+    "colorOfProject": "Colour of the project"
   },
   "projects": {
     "title": "Projects",

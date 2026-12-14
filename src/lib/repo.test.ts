@@ -59,6 +59,17 @@ describe('tasks', () => {
     expect(await titles(MON)).toEqual(['first', 'a', 'b'])
   })
 
+  it('keeps a colour of its own, and gives it up again', async () => {
+    const plain = await add('Plain')
+    const red = await add('Red', { color: '#c9755f' })
+    expect((await db.tasks.get(plain))?.color).toBeNull()
+    expect((await db.tasks.get(red))?.color).toBe('#c9755f')
+    await repo.updateTask(plain, { color: '#7b8fc0' })
+    await repo.updateTask(red, { color: null })
+    expect((await db.tasks.get(plain))?.color).toBe('#7b8fc0')
+    expect((await db.tasks.get(red))?.color).toBeNull()
+  })
+
   it('moves tasks between days and the backlog', async () => {
     const a = await add('a')
     await add('b')

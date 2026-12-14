@@ -110,7 +110,10 @@
     "tracked": "Erfasste Zeit",
     "noEntries": "Noch keine Zeit erfasst.",
     "running": "läuft",
-    "deleteEntry": "Zeiteintrag löschen"
+    "deleteEntry": "Zeiteintrag löschen",
+    "color": "Farbe",
+    "colorNone": "Keine eigene Farbe",
+    "colorOfProject": "Farbe des Projekts"
   },
   "projects": {
     "title": "Projekte",

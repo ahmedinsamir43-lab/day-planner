@@ -67,10 +67,13 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
   const [completing, setCompleting] = useState(false)
   const done = task.status === 'done'
   const showTime = running || trackedMs > 0
+  // Its own colour first, otherwise the one of its project.
+  const color = task.color || project?.color
   return (
     <li
       ref={rootRef}
-      style={{ ...style, ['--hatch' as string]: project?.color ?? 'var(--muted)' }}
+      // A colour of its own tints the whole card, so it stands out in the list.
+      style={{ ...style, ['--hatch' as string]: color ?? 'var(--muted)', ...(task.color && !running ? { backgroundColor: `color-mix(in srgb, ${task.color} 11%, var(--surface))` } : null) }}
       data-task-id={task.id}
       aria-current={selected ? 'true' : undefined}
       className={cx(
@@ -85,7 +88,7 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
         overlay && 'shadow-pop',
       )}
     >
-      <span aria-hidden="true" className="absolute inset-y-2 left-1 w-[3px] rounded-full" style={{ background: project?.color ?? 'var(--line-strong)' }} />
+      <span aria-hidden="true" data-task-color={color ?? ''} className={cx('absolute inset-y-2 left-1 rounded-full', task.color ? 'w-1' : 'w-[3px]')} style={{ background: color ?? 'var(--line-strong)' }} />
       <div className="flex items-start gap-1">
         <button type="button" onClick={() => ui.editTask(task.id)} title={t('edit')} className={cx('min-w-0 flex-1 rounded text-left font-medium', compact ? 'text-sm leading-snug' : 'leading-snug')}>
           <span className="strike">{task.title}</span>

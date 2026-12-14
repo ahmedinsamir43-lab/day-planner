@@ -18,6 +18,7 @@ export interface NewTask {
   space: Space
   projectId?: string | null
   estimateMin?: number | null
+  color?: string | null
   note?: string
   at?: 'top' | 'bottom'
 }
@@ -114,6 +115,7 @@ export function makeRepo(db: PlannerDB) {
           title,
           note: input.note ?? '',
           estimateMin: input.estimateMin ?? null,
+          color: input.color ?? null,
           status: 'open',
           sortIndex: sortIndexFor(await db.tasks.toArray(), key, input.at ?? 'bottom'),
           plannedFor: input.plannedFor,
@@ -125,7 +127,7 @@ export function makeRepo(db: PlannerDB) {
       return id
     },
 
-    async updateTask(id: string, patch: Partial<Pick<Task, 'title' | 'projectId' | 'estimateMin' | 'note' | 'space'>>): Promise<void> {
+    async updateTask(id: string, patch: Partial<Pick<Task, 'title' | 'projectId' | 'estimateMin' | 'note' | 'space' | 'color'>>): Promise<void> {
       await db.tasks.update(id, patch)
     },
 

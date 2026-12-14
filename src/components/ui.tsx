@@ -127,6 +127,33 @@ export function Dot({ color, size = 8 }: { color?: string | null; size?: number 
   return <span aria-hidden="true" className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: color ?? 'var(--line-strong)' }} />
 }
 
+/** A row of colour swatches to pick one from. With `noneLabel` the first choice is "no colour of its own". */
+export function Swatches({ legend, name, colors, value, onChange, noneLabel }: { legend: string; name: string; colors: string[]; value: string | null; onChange: (color: string | null) => void; noneLabel?: string }) {
+  const ring = 'grid size-6 place-items-center rounded-full ring-offset-2 ring-offset-surface peer-checked:ring-2 peer-checked:ring-ink'
+  const label = 'relative grid size-8 cursor-pointer place-items-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-ink'
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-muted">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {noneLabel && (
+          <label className={label} title={noneLabel}>
+            <input type="radio" name={name} checked={value === null} onChange={() => onChange(null)} className="peer sr-only" aria-label={noneLabel} />
+            <span className={cx(ring, 'border border-dashed border-line-strong')}>
+              <span aria-hidden="true" className="h-px w-3.5 rotate-45 bg-muted" />
+            </span>
+          </label>
+        )}
+        {colors.map((col, i) => (
+          <label key={col} className={label}>
+            <input type="radio" name={name} value={col} checked={value === col} onChange={() => onChange(col)} className="peer sr-only" aria-label={`${legend} ${i + 1}`} />
+            <span className={ring} style={{ background: col }} />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; label: string }) {
   return (
     <div role="group" aria-label={label} className="inline-flex rounded-lg border border-line-strong bg-surface p-0.5">
