@@ -290,6 +290,17 @@ describe('Google Calendar', () => {
     expect((await repo.googlePending(T0 - 60 * MIN)).deleted).toEqual([])
   })
 
+  it('passes a duration picked on the task on to Google instead of letting the sync undo it', async () => {
+    const task = await add('Konzept')
+    const id = (await repo.addBlock({ taskId: task, title: 'Konzept', start: T0, end: T0 + 30 * MIN, type: 'planned' })) as string
+    await repo.markPushed(id, 'g-1', T0)
+    await repo.setDuration(task, 60, T0 + 5)
+    expect((await repo.googlePending(T0 - MIN)).patch.map((b) => [b.id, b.end])).toEqual([[id, T0 + 60 * MIN]])
+    // Google still has the old half hour: the block keeps its new length until it has been written.
+    await repo.applyOwnEvents([{ blockId: id, externalId: 'g-1', title: 'Konzept', start: T0, end: T0 + 30 * MIN }], T0 - MIN, T0 + 24 * 60 * MIN, T0 + 1)
+    expect((await db.blocks.get(id))?.end).toBe(T0 + 60 * MIN)
+  })
+
   it("remembers the events of a deleted task's time boxes for Google", async () => {
     const task = await add('Bericht')
     const box = (await repo.addBlock({ title: 'Bericht', taskId: task, start: T0, end: T0 + 30 * MIN, type: 'planned' })) as string

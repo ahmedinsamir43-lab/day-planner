@@ -146,14 +146,15 @@ export function makeRepo(db: PlannerDB) {
     },
 
     /** Says how long a task takes (null: not said). Its time boxes take that length, each from where it starts. */
-    async setDuration(id: string, minutes: number | null): Promise<void> {
+    async setDuration(id: string, minutes: number | null, now = Date.now()): Promise<void> {
       const estimateMin = minutes !== null && Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null
       await db.transaction('rw', db.tasks, db.blocks, async () => {
         await db.tasks.update(id, { estimateMin })
         if (estimateMin === null) return
         const boxes = await db.blocks.filter((b) => b.taskId === id && b.source === 'local' && b.type === 'planned').toArray()
         // A box never runs past the end of the day it starts on.
-        for (const b of boxes) await db.blocks.update(b.id, { end: Math.min(b.start + estimateMin * 60_000, dayEnd(toISO(new Date(b.start)))) })
+        // A box that lives at Google too remembers the change, so the next sync passes the new length on instead of undoing it.
+        for (const b of boxes) await db.blocks.update(b.id, { end: Math.min(b.start + estimateMin * 60_000, dayEnd(toISO(new Date(b.start)))), ...(b.externalId ? { modifiedAt: now } : null) })
       })
     },
 

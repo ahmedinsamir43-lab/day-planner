@@ -17,7 +17,7 @@ Ein Tagesplaner für den Browser: Aufgaben sammeln, auf Tage verteilen und der R
 - **Dauer mit einem Klick.** Die Dauer einer Aufgabe wird direkt an der Karte aus festen Stufen gewählt (15 Minuten bis 3 Stunden), ohne Uhrzeiten einzutippen. Hat die Aufgabe schon einen Zeitblock, nimmt er die neue Länge an; umgekehrt merkt sich die Aufgabe die Länge, wenn ihr Block im Raster gezogen wird. Im Block-Dialog ergibt sich das Ende aus Beginn und Dauer.
 - **Farben für Aufgaben.** Jede Aufgabe kann eine eigene Farbe bekommen; ohne eigene Farbe trägt sie die ihres Projekts. Die Farbe zeigt sich an der Karte, im Zeitplan und im Kalender und lässt sich auch im Block-Dialog wählen. Blöcke ohne Aufgabe und Termine bekommen dort eine eigene Farbe. Zur Wahl stehen 16 gedeckte Farben.
 - **Aufgaben in den Kalender ziehen.** Im Wochenkalender liegen die offenen Aufgaben der Woche und der Eingang in einer Leiste neben dem Raster. Eine Aufgabe auf Tag und Uhrzeit ziehen gibt ihr einen Zeitblock: so lang wie ihre Schätzung, im Viertelstundenraster, und ist die Zeit belegt, rückt sie in die nächste Lücke. Die Vorschau zeigt schon beim Ziehen, wo sie landet. Die Uhr an der Aufgabe vergibt die nächste freie Zeit ohne Ziehen; in der Tagesansicht reicht es, eine Aufgabe auf „Termine“ fallen zu lassen. In der Leiste lassen sich Aufgaben auch anlegen, abhaken und mit dem Stift bearbeiten.
-- **Google Kalender.** Termine des Hauptkalenders werden als Termine in den Zeitplan geholt (nur lesend). Jeder Termin kann hier eine eigene Farbe bekommen, auf Wunsch für alle Termine mit demselben Titel, auch künftige; die Farbe übersteht jeden Abgleich.
+- **Google Kalender.** Der Hauptkalender wird in beide Richtungen abgeglichen: Google-Termine erscheinen im Zeitplan, eigene Blöcke und Termine ab heute werden in Google eingetragen; Verschieben, Umbenennen und Löschen folgt auf der jeweils anderen Seite. Jeder Termin kann hier eine eigene Farbe bekommen, auf Wunsch für alle Termine mit demselben Titel, auch künftige; die Farbe übersteht jeden Abgleich.
 - **Wochenplan, Kalender, Fokus, Rückblick.** Aufgaben auf sieben Tage verteilen, Blöcke im Wochenraster aufziehen und verschieben, eine Aufgabe im Vollbild bearbeiten, am Ende der Woche sehen, was erledigt ist und wohin die Zeit ging.
 - **Zeiterfassung.** Ein Timer pro Aufgabe, immer nur einer gleichzeitig. Er übersteht ein Neuladen; Abhaken stoppt ihn.
 - **Tastatur zuerst.** `N` neue Aufgabe, `F` Fokus, `T` Liste/Timeboxing, `Strg/⌘+K` Befehlspalette, `↑/↓` markieren, `Leertaste` Timer, `Strg/⌘+Enter` abschließen, `?` Übersicht.
@@ -77,7 +77,7 @@ Die App spricht direkt aus dem Browser mit Google. Dafür braucht sie eine eigen
 4. Als **Autorisierte JavaScript-Quelle** die Adresse eintragen, unter der die App läuft, zum Beispiel `http://localhost:3000`.
 5. In der App **Einstellungen → Google Kalender** öffnen, die Client-ID einfügen und **Synchronisieren** wählen.
 
-Geholt werden die Termine des Hauptkalenders von 14 Tagen zurück bis 60 Tage voraus. Ganztägige und abgesagte Termine werden ausgelassen. Der Abgleich läuft in eine Richtung: Änderungen in Google kommen beim nächsten Synchronisieren an, in Google selbst wird nichts geändert. „Verbindung trennen“ entfernt die geholten Termine wieder.
+Geholt werden die Termine des Hauptkalenders von 14 Tagen zurück bis 60 Tage voraus. Ganztägige und abgesagte Termine werden ausgelassen. Der Abgleich läuft in beide Richtungen: Änderungen in Google kommen beim nächsten Synchronisieren an, und eigene Blöcke und Termine ab heute werden mit Titel und Zeit in den Hauptkalender geschrieben, dort geändert und beim Löschen auch dort gelöscht. Dafür fragt Google nach Zugriff auf die Termine des Kalenders (`calendar.events`). Nach einem Klick auf „Synchronisieren“ gleicht die App etwa eine Stunde lang von selbst ab, solange sie offen ist. „Verbindung trennen“ entfernt die geholten Termine wieder; was in Google eingetragen wurde, bleibt dort stehen.
 
 Stand der Prüfung: Die Umwandlung der Termine und der Abgleich sind durch Tests abgedeckt. Der Anmeldefluss selbst braucht eine echte Client-ID und ist noch nicht gegen Google ausprobiert.
 
@@ -85,7 +85,7 @@ Stand der Prüfung: Die Umwandlung der Termine und der Abgleich sind durch Tests
 
 - Alles liegt in der IndexedDB des Browsers. Es gibt keinen Server und kein Konto.
 - Die Texterkennung für Screenshots (tesseract.js mit deutschen und englischen Sprachdaten) wird von der App selbst ausgeliefert und läuft auf dem Gerät. Bilder verlassen es nicht.
-- Die einzige Verbindung nach außen ist die zu Google, und nur, wenn die Kalender-Synchronisierung eingerichtet ist.
+- Die einzige Verbindung nach außen ist die zu Google, und nur, wenn die Kalender-Synchronisierung eingerichtet ist. Dann gehen Titel und Zeiten der eigenen Blöcke und Termine an den eigenen Google Kalender.
 - **Einstellungen → Deine Daten**: Sicherung als JSON-Datei herunterladen und wieder einspielen. Angehängte Bilder und Dateien sind in der Sicherung nicht enthalten.
 - Wer die Browserdaten löscht, löscht auch die Daten der App. Geräte gleichen sich nicht untereinander ab.
 
@@ -120,7 +120,7 @@ Für Google Kalender muss die Adresse der veröffentlichten App als JavaScript-Q
 ## Grenzen und nächste Schritte
 
 - Kein Abgleich zwischen Geräten; der Umzug geht über die Sicherungsdatei.
-- Google Kalender nur lesend und nur der Hauptkalender.
+- Google Kalender: nur der Hauptkalender; der Abgleich in beide Richtungen ist noch nicht gegen Google ausprobiert.
 - Eine eigene Handy-App gibt es noch nicht. Bis dahin lässt sich die App auf dem Handy über „Zum Startbildschirm hinzufügen“ installieren. Weil der Build aus reinen Dateien besteht, kann er später in eine App-Hülle (zum Beispiel Capacitor oder Tauri) gepackt werden.
 - Die Texterkennung liest gedruckten Text gut, Handschrift und sehr kleine Schrift nicht verlässlich. Bei Kalender-Screenshots braucht sie Ansichten, in denen die Uhrzeiten bei den Terminen stehen (Liste, Agenda); ein reines Raster mit Zeitachse am Rand lässt sich so nicht zuordnen. Dafür ist die `.ics`-Datei der sichere Weg.
 - Kalenderdateien: Monatliche und jährliche Serien werden nur mit ihrem ersten Termin übernommen; Zeitzonen-Angaben (`TZID`) gelten als Ortszeit.
