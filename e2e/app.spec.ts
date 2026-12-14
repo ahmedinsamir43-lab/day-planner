@@ -188,6 +188,37 @@ test('a task gets a colour of its own, shown on the card and in the schedule', a
   await expect(card.locator('[data-task-color]')).toHaveAttribute('data-task-color', '')
 })
 
+test('the duration of a task is picked with a click, and its time box follows', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Konzept')
+  const card = dayList(page).getByRole('listitem').first()
+  const duration = card.getByRole('combobox', { name: 'Dauer' })
+  await expect(duration).toHaveValue('')
+
+  await duration.selectOption({ label: '45 min' })
+  await expect(duration).toHaveValue('45')
+  await page.getByRole('button', { name: 'Timeboxing', exact: true }).click()
+  await page.getByRole('button', { name: 'Tag einplanen' }).click()
+  await expect(page.getByRole('button', { name: 'Konzept, 08:00–08:45' })).toBeVisible()
+
+  // A new duration on the card: the block keeps its start and takes the new length.
+  await duration.selectOption({ label: '2 h' })
+  await expect(page.getByRole('button', { name: 'Konzept, 08:00–10:00' })).toBeVisible()
+
+  // In the block's own dialog the duration is picked the same way, and the task learns it.
+  await page.getByRole('button', { name: 'Konzept, 08:00–10:00' }).press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Block bearbeiten' })
+  await expect(dialog.getByRole('group', { name: 'Dauer' }).getByRole('button', { name: '2 h' })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('group', { name: 'Dauer' }).getByRole('button', { name: '1 h', exact: true }).click()
+  await expect(dialog.getByLabel('Bis')).toHaveValue('09:00')
+  await dialog.getByLabel('Von').fill('13:00')
+  await expect(dialog.getByLabel('Bis')).toHaveValue('14:00')
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByRole('button', { name: 'Konzept, 13:00–14:00' })).toBeVisible()
+  await expect(duration).toHaveValue('60')
+})
+
 test('a task dropped on the appointments gets the next free time', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
   await page.reload()

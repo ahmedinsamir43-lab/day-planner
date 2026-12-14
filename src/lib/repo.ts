@@ -1,5 +1,6 @@
 /* Every write to the database goes through here, so the rules that span tables
    (one timer at a time, ticking a task stops its timer) hold wherever they are triggered. */
+import { dayEnd, toISO } from './dates'
 import { db as defaultDb, type PlannerDB } from './db'
 import { reconcileEvents, type IncomingEvent } from './google'
 import { BACKLOG, movePatches, openTasksOf, rolloverPatches, sortIndexFor, type ListKey } from './logic'
@@ -131,6 +132,18 @@ export function makeRepo(db: PlannerDB) {
       await db.tasks.update(id, patch)
     },
 
+    /** Says how long a task takes (null: not said). Its time boxes take that length, each from where it starts. */
+    async setDuration(id: string, minutes: number | null): Promise<void> {
+      const estimateMin = minutes !== null && Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null
+      await db.transaction('rw', db.tasks, db.blocks, async () => {
+        await db.tasks.update(id, { estimateMin })
+        if (estimateMin === null) return
+        const boxes = await db.blocks.filter((b) => b.taskId === id && b.source === 'local' && b.type === 'planned').toArray()
+        // A box never runs past the end of the day it starts on.
+        for (const b of boxes) await db.blocks.update(b.id, { end: Math.min(b.start + estimateMin * 60_000, dayEnd(toISO(new Date(b.start)))) })
+      })
+    },
+
     /** Ticks or reopens a task. Ticking stops its running timer. */
     async toggleTask(id: string, now = Date.now()): Promise<void> {
       await db.transaction('rw', db.tasks, db.timeEntries, async () => {
@@ -220,8 +233,19 @@ export function makeRepo(db: PlannerDB) {
       return id
     },
 
+    /** Changes a block. When the only time box of a task gets a new length, that is the task's duration from then on. */
     async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space'>>): Promise<void> {
-      await db.blocks.update(id, patch)
+      await db.transaction('rw', db.blocks, db.tasks, async () => {
+        const old = await db.blocks.get(id)
+        if (!old) return
+        await db.blocks.update(id, patch)
+        const block = { ...old, ...patch }
+        if (!block.taskId || block.type !== 'planned' || block.source !== 'local') return
+        const length = Math.round((block.end - block.start) / 60_000)
+        if (length <= 0 || length === Math.round((old.end - old.start) / 60_000)) return
+        const boxes = await db.blocks.filter((b) => b.taskId === block.taskId && b.source === 'local').count()
+        if (boxes === 1) await db.tasks.update(block.taskId, { estimateMin: length })
+      })
     },
 
     async deleteBlock(id: string): Promise<void> {

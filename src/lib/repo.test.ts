@@ -70,6 +70,33 @@ describe('tasks', () => {
     expect((await db.tasks.get(red))?.color).toBeNull()
   })
 
+  it('sets how long a task takes, and its time box follows', async () => {
+    const a = await add('A', { estimateMin: 30 })
+    const block = (await repo.addBlock({ taskId: a, title: 'A', start: T0, end: T0 + 30 * MIN, type: 'planned' }))!
+    await repo.setDuration(a, 90)
+    expect((await db.tasks.get(a))?.estimateMin).toBe(90)
+    expect((await db.blocks.get(block))?.end).toBe(T0 + 90 * MIN)
+    // Without a duration the box keeps the length it has.
+    await repo.setDuration(a, null)
+    expect((await db.tasks.get(a))?.estimateMin).toBeNull()
+    expect((await db.blocks.get(block))?.end).toBe(T0 + 90 * MIN)
+  })
+
+  it('takes the length of its only time box as its duration', async () => {
+    const a = await add('A', { estimateMin: 30 })
+    const block = (await repo.addBlock({ taskId: a, title: 'A', start: T0, end: T0 + 30 * MIN, type: 'planned' }))!
+    // Moved, same length: nothing to learn.
+    await repo.updateBlock(block, { start: T0 + 60 * MIN, end: T0 + 90 * MIN })
+    expect((await db.tasks.get(a))?.estimateMin).toBe(30)
+    // Made longer: that is how long the task takes.
+    await repo.updateBlock(block, { end: T0 + 150 * MIN })
+    expect((await db.tasks.get(a))?.estimateMin).toBe(90)
+    // With a second box the task is split, and one box says nothing about the whole.
+    await repo.addBlock({ taskId: a, title: 'A', start: T0 + 300 * MIN, end: T0 + 330 * MIN, type: 'planned' })
+    await repo.updateBlock(block, { end: T0 + 120 * MIN })
+    expect((await db.tasks.get(a))?.estimateMin).toBe(90)
+  })
+
   it('moves tasks between days and the backlog', async () => {
     const a = await add('a')
     await add('b')

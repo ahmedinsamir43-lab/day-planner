@@ -113,7 +113,10 @@
     "deleteEntry": "Delete time entry",
     "color": "Colour",
     "colorNone": "No colour of its own",
-    "colorOfProject": "Colour of the project"
+    "colorOfProject": "Colour of the project",
+    "duration": "Duration",
+    "durationAdd": "Duration",
+    "durationNone": "No duration"
   },
   "projects": {
     "title": "Projects",
@@ -300,7 +303,8 @@
     "error": "Please enter a title; the end must be after the start.",
     "fromGoogle": "This appointment comes from your Google Calendar. Change it there; after the next sync it is updated here.",
     "trackedThatDay": "Time tracked that day",
-    "done": "done"
+    "done": "done",
+    "duration": "Duration"
   },
   "calendar": {
     "week": "Week {week}",

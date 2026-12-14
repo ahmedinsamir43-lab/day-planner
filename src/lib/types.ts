@@ -173,5 +173,8 @@ export const DEFAULT_SETTINGS: Settings = {
   googleSyncedAt: null,
 }
 
+/** The durations offered for picking with one click, in minutes. */
+export const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
+
 /** Muted, earthy colours for projects and tasks; they sit calmly on both the light and the dark theme. */
 export const PROJECT_COLORS = ['#c9755f', '#d39a4a', '#a8a352', '#6f9a6a', '#5f9aa0', '#7b8fc0', '#a67fb5', '#9a948a']

@@ -11,13 +11,13 @@ function Svg({ children, size = 18, className }: P & { children: ReactNode }) {
 }
 
 /** The name, set in type. There is no symbol on purpose. */
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({ className, betaClassName }: { className?: string; betaClassName?: string }) {
   return (
     <span className={className}>
       <span className="font-semibold tracking-tight">day</span>
       <span className="accent-serif text-[1.08em]">planner</span>
       {/* The app is still being tried out; the label goes when it is no longer a beta. */}
-      <span className="ml-1.5 inline-block rounded-full border border-line-strong px-1.5 py-px align-middle font-sans text-[0.5em] leading-normal font-medium tracking-wide text-muted uppercase">Beta</span>
+      <span className={`ml-1.5 inline-block rounded-full border border-line-strong px-1.5 py-px align-middle font-sans text-[0.5em] leading-normal font-medium tracking-wide text-muted uppercase ${betaClassName ?? ''}`}>Beta</span>
     </span>
   )
 }

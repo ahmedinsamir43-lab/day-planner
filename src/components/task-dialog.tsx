@@ -9,6 +9,7 @@ import { db } from '@/lib/db'
 import { BACKLOG, entryMs } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { PROJECT_COLORS, type Space, type Task } from '@/lib/types'
+import { DurationChips } from './duration'
 import { IconTrash } from './icons'
 import { Button, cx, Dialog, Field, IconButton, inputClass, Segmented, Swatches } from './ui'
 
@@ -56,7 +57,10 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
     const name = title.trim()
     if (!name) return
     const min = Number(estimate)
-    await repo.updateTask(task.id, { title: name, projectId: project?.id ?? null, space: effectiveSpace, note: note.trim(), color, estimateMin: estimate.trim() && Number.isFinite(min) && min > 0 ? Math.round(min) : null })
+    const estimateMin = estimate.trim() && Number.isFinite(min) && min > 0 ? Math.round(min) : null
+    await repo.updateTask(task.id, { title: name, projectId: project?.id ?? null, space: effectiveSpace, note: note.trim(), color })
+    // Through setDuration, so a time box the task already has takes the new length.
+    if (estimateMin !== task.estimateMin) await repo.setDuration(task.id, estimateMin)
     if ((task.plannedFor ?? '') !== plannedFor) await repo.sendTask(task.id, plannedFor || BACKLOG)
     onClose()
   }
@@ -109,6 +113,7 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
             <input type="number" min={1} step={1} inputMode="numeric" className={inputClass} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
           </Field>
         </div>
+        <DurationChips label={t('duration')} value={estimate.trim() ? Number(estimate) : null} onPick={(min) => setEstimate(String(min))} />
         <Swatches legend={t('color')} name="task-color" colors={PROJECT_COLORS} value={color} onChange={setColor} noneLabel={project ? t('colorOfProject') : t('colorNone')} />
         <Field label={t('note')}>
           <textarea className={cx(inputClass, 'h-20 resize-y py-2')} value={note} onChange={(e) => setNote(e.target.value)} />

@@ -8,6 +8,7 @@ import { fmtClock, fmtMinutes } from '@/lib/dates'
 import { repo } from '@/lib/repo'
 import type { Project, Task } from '@/lib/types'
 import { useAppUI } from './app-ui'
+import { DurationSelect } from './duration'
 import { IconGrip, IconPause, IconPlay } from './icons'
 import { cx, Dot } from './ui'
 
@@ -108,12 +109,13 @@ export function TaskCard({ task, project, trackedMs, running, selected, compact,
           </span>
         )}
         {note && <span className="tnum shrink-0 text-xs whitespace-nowrap text-muted">{note}</span>}
-        {showTime ? (
+        {/* An open task: its duration is a picker. A narrow card with a running clock has no room for both. */}
+        {!done && !overlay && !(compact && showTime) && <DurationSelect task={task} />}
+        {(done || overlay) && !showTime && task.estimateMin !== null && <span className="tnum shrink-0 text-xs whitespace-nowrap text-muted">{fmtMinutes(task.estimateMin)}</span>}
+        {showTime && (
           <span role="timer" aria-label={t('tracked')} className={cx('tnum shrink-0 text-sm', running ? 'font-semibold text-ink' : 'text-muted')}>
             {fmtClock(trackedMs)}
           </span>
-        ) : (
-          task.estimateMin !== null && <span className="tnum shrink-0 text-xs whitespace-nowrap text-muted">{fmtMinutes(task.estimateMin)}</span>
         )}
         {!done && (
           <button

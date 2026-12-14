@@ -68,7 +68,7 @@ function TimerChip({ wide }: { wide?: boolean }) {
   if (!running || !task) return null
   const project = task.projectId ? projectById.get(task.projectId) : undefined
   return (
-    <div className={cx('flex min-w-0 items-center gap-1 border border-accent bg-accent-soft pr-1', wide ? 'h-11 rounded-xl' : 'h-9 rounded-full')}>
+    <div className={cx('flex items-center gap-1 border border-accent bg-accent-soft pr-1', wide ? 'h-11 min-w-0 rounded-xl' : 'h-9 shrink-0 rounded-full')}>
       <Link href="/app/focus/" className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-1 pl-3">
         <Dot color={task.color || project?.color} />
         {wide && <span className="min-w-0 flex-1 truncate text-sm">{task.title}</span>}
@@ -361,13 +361,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </aside>
 
-          <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-4 backdrop-blur lg:hidden">
-            <Link href="/app/" className="rounded text-lg">
-              <Wordmark />
+          {/* A phone has no room for everything: the beta label goes first, and while a timer runs the wordmark makes way for it. */}
+          <header className="group sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-4 backdrop-blur lg:hidden">
+            <Link href="/app/" className="shrink-0 rounded text-lg whitespace-nowrap max-sm:group-has-[[role=timer]]:hidden">
+              <Wordmark betaClassName="max-sm:hidden" />
             </Link>
             <span className="flex-1" />
             <TimerChip />
-            <SpaceSwitch className="w-48 shrink-0 max-[380px]:w-40" />
+            <SpaceSwitch className="w-48 shrink-0 max-sm:group-has-[[role=timer]]:w-40 max-[380px]:w-40 max-[380px]:group-has-[[role=timer]]:w-36" />
             <IconButton label={t('search')} onClick={() => setPalette(true)} className="max-sm:hidden">
               <IconSearch />
             </IconButton>

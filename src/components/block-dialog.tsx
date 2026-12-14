@@ -3,9 +3,10 @@
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useData } from '@/lib/data'
-import { atMinutes, fmtTime, minutesOfDay, parseTime, toISO } from '@/lib/dates'
+import { atMinutes, fmtMinutes, fmtTime, minutesOfDay, parseTime, toISO } from '@/lib/dates'
 import { repo } from '@/lib/repo'
 import type { CalendarBlock } from '@/lib/types'
+import { DurationChips } from './duration'
 import { Button, Dialog, Field, inputClass, Segmented } from './ui'
 
 /** Creates a block from a drawn time span, or edits an existing one. */
@@ -23,6 +24,17 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
   const [error, setError] = useState(false)
   const choices = tasks.filter((x) => x.status === 'open' || x.id === block?.taskId).sort((a, b) => a.title.localeCompare(b.title))
   const linked = type === 'planned' && taskId ? tasks.find((x) => x.id === taskId) : undefined
+
+  const startMin = parseTime(start)
+  const endMin = parseTime(end)
+  const length = startMin !== null && endMin !== null && endMin > startMin ? endMin - startMin : null
+  const clock = (min: number) => fmtTime(Math.min(min, 1439))
+  // A new start keeps the length: the end moves along.
+  const changeStart = (value: string) => {
+    const next = parseTime(value)
+    if (next !== null && length !== null) setEnd(clock(next + length))
+    setStart(value)
+  }
 
   const save = async () => {
     const s = parseTime(start)
@@ -89,16 +101,23 @@ export function BlockDialog({ block, draft, onClose }: { block?: CalendarBlock; 
             <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === 'external' ? t('externalPlaceholder') : t('plannedPlaceholder')} autoFocus />
           </Field>
         )}
-        <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-3">
-          <Field label={t('date')}>
-            <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
-          </Field>
+        <Field label={t('date')}>
+          <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
           <Field label={t('start')}>
-            <input type="time" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} required />
+            <input type="time" className={inputClass} value={start} onChange={(e) => changeStart(e.target.value)} required />
           </Field>
           <Field label={t('end')}>
             <input type="time" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} required />
           </Field>
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-muted">
+            {t('duration')}
+            {length !== null && <span className="tnum ml-2 font-normal">{fmtMinutes(length)}</span>}
+          </p>
+          <DurationChips label={t('duration')} value={length} onPick={(min) => startMin !== null && setEnd(clock(startMin + min))} />
         </div>
         {error && (
           <p role="alert" className="text-sm text-danger">

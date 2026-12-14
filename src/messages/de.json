@@ -113,7 +113,10 @@
     "deleteEntry": "Zeiteintrag löschen",
     "color": "Farbe",
     "colorNone": "Keine eigene Farbe",
-    "colorOfProject": "Farbe des Projekts"
+    "colorOfProject": "Farbe des Projekts",
+    "duration": "Dauer",
+    "durationAdd": "Dauer",
+    "durationNone": "Ohne Dauer"
   },
   "projects": {
     "title": "Projekte",
@@ -300,7 +303,8 @@
     "error": "Bitte Titel angeben; das Ende muss nach dem Anfang liegen.",
     "fromGoogle": "Dieser Termin kommt aus deinem Google Kalender. Ändere ihn dort; nach der nächsten Synchronisierung steht er hier neu.",
     "trackedThatDay": "An diesem Tag erfasste Zeit",
-    "done": "erledigt"
+    "done": "erledigt",
+    "duration": "Dauer"
   },
   "calendar": {
     "week": "Kalenderwoche {week}",

@@ -7,6 +7,7 @@ import { BlockDialog } from '@/components/block-dialog'
 import { useAppUI } from '@/components/app-ui'
 import { IconClock, IconLeft, IconPlus, IconRight, IconSync } from '@/components/icons'
 import { TimeGrid } from '@/components/time-grid'
+import { DurationSelect } from '@/components/duration'
 import { boxTask, DEFAULT_BOX_MIN, PLAN_FROM, PLAN_TO, useTimelineDrop } from '@/components/timeline-drop'
 import { Button, cx, Dot, IconButton } from '@/components/ui'
 import { useData } from '@/lib/data'
@@ -31,7 +32,7 @@ function ShelfTask({ task, onAuto }: { task: Task; onAuto: (task: Task) => void 
       <button type="button" onClick={() => ui.editTask(task.id)} className="min-w-0 flex-1 truncate rounded text-left text-sm font-medium">
         {task.title}
       </button>
-      <span className="tnum shrink-0 text-xs text-muted">{fmtMinutes(task.estimateMin ?? DEFAULT_BOX_MIN)}</span>
+      <DurationSelect task={task} />
       <IconButton label={t('autoSlot', { title: task.title })} onClick={() => onAuto(task)} className="size-7">
         <IconClock size={15} />
       </IconButton>
