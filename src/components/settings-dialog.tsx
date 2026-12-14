@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useData } from '@/lib/data'
 import { syncGoogle } from '@/lib/google-sync'
-import { repo } from '@/lib/repo'
+import { isDemo, repo } from '@/lib/repo'
 import { demoData } from '@/lib/seed'
 import type { Language, Theme } from '@/lib/types'
 import { IconSync } from './icons'
@@ -17,6 +17,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const locale = useLocale()
   const { settings, locale: language, today, allTasks, allProjects, allBlocks } = useData()
   const empty = allTasks.length === 0 && allProjects.length === 0
+  const hasDemo = allTasks.some(isDemo) || allProjects.some(isDemo) || allBlocks.some(isDemo)
   const [clientId, setClientId] = useState(settings.googleClientId)
   const [sync, setSync] = useState<SyncState>({ kind: 'idle' })
   const [importState, setImportState] = useState<'idle' | 'ok' | 'bad'>('idle')
@@ -174,9 +175,19 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 e.target.value = ''
               }}
             />
-            {empty ? (
-              <Button onClick={() => void repo.loadDemo(demoData(today, language))}>{t('loadDemo')}</Button>
+            {/* Examples come next to what is there and go again without touching it. */}
+            {hasDemo ? (
+              <Button
+                onClick={() => {
+                  if (window.confirm(t('removeDemoConfirm'))) void repo.removeDemo()
+                }}
+              >
+                {t('removeDemo')}
+              </Button>
             ) : (
+              <Button onClick={() => void repo.loadDemo(demoData(today, language))}>{t('loadDemo')}</Button>
+            )}
+            {!empty && (
               <Button
                 variant="danger"
                 onClick={() => {
@@ -191,6 +202,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {importState === 'bad' && <span className="text-danger">{t('importBad')}</span>}
             </span>
           </div>
+          <p className="mt-2 text-xs text-muted">{t('loadDemoHint')}</p>
         </section>
       </div>
     </Dialog>

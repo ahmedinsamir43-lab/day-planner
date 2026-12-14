@@ -471,6 +471,26 @@ describe('example data', () => {
     await repo.updateSettings({ theme: 'light' })
     await repo.clearAll()
     expect(await db.tasks.count()).toBe(0)
+
+    // Next to the user's own things: the examples come in, and go again without touching them.
+    const own = await add('Eigene Aufgabe')
+    const ownBlock = (await repo.addBlock({ title: 'Eigener Termin', start: T0, end: T0 + 30 * MIN, type: 'external' })) as string
+    expect(await repo.loadDemo(data)).toBe(true)
+    expect(await db.tasks.count()).toBe(data.tasks.length + 1)
+    // A task of the user's in an example project, and a time box of theirs for an example task.
+    await repo.updateTask(own, { projectId: data.projects[0].id })
+    await repo.addBlock({ taskId: data.tasks[0].id, title: 'x', start: T0, end: T0 + 30 * MIN, type: 'planned' })
+    // Examples are not written to a real calendar.
+    expect((await repo.googlePending(0)).insert.some((b) => b.id.startsWith('demo-'))).toBe(false)
+    await repo.removeDemo()
+    expect((await db.tasks.toArray()).map((t) => [t.id, t.projectId])).toEqual([[own, null]])
+    expect((await db.blocks.toArray()).map((b) => b.id)).toEqual([ownBlock])
+    expect(await db.projects.count()).toBe(0)
+    expect(await db.timeEntries.count()).toBe(0)
+    expect(await db.collections.count()).toBe(0)
+    expect(await db.items.count()).toBe(0)
+    await repo.clearAll()
+    expect(await db.tasks.count()).toBe(0)
     expect(await db.projects.count()).toBe(0)
     expect((await readSettings(db)).theme).toBe('light')
   })

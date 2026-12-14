@@ -589,6 +589,21 @@ test('example data fills the week and the review', async ({ page }) => {
   await expect(page.getByText('Texte für die Startseite')).toBeVisible()
 })
 
+test('example data is loaded next to own tasks and removed again without touching them', async ({ page }) => {
+  await addTasks(page, 'Eigene Aufgabe')
+  await page.getByRole('button', { name: 'Einstellungen' }).first().click()
+  const settings = page.getByRole('dialog')
+  await settings.getByRole('button', { name: 'Beispieldaten laden' }).click()
+  await expect(settings.getByRole('button', { name: 'Beispieldaten entfernen' })).toBeVisible()
+  await expect(dayList(page).getByRole('listitem').filter({ hasText: 'Eigene Aufgabe' })).toHaveCount(1)
+  await expect(dayList(page).getByRole('listitem').filter({ hasText: 'Reisekosten einreichen' })).toHaveCount(1)
+
+  page.once('dialog', (d) => void d.accept())
+  await settings.getByRole('button', { name: 'Beispieldaten entfernen' }).click()
+  await expect(settings.getByRole('button', { name: 'Beispieldaten laden' })).toBeVisible()
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Eigene Aufgabe/])
+})
+
 test('the app opens without a connection after the first visit', async ({ page, context }) => {
   await addTasks(page, 'Auch offline da')
   await page.evaluate(() => navigator.serviceWorker.ready)

@@ -197,7 +197,10 @@
     "storageWhere": "Stored in this browser under {origin}: {tasks, plural, one {# task} other {# tasks}}, {blocks, plural, one {# block} other {# blocks}}.",
     "storageKept": "The browser has agreed not to delete the data on its own.",
     "storageLoose": "The browser may delete it on its own, for instance when space runs short.",
-    "storageKeep": "Store permanently"
+    "storageKeep": "Store permanently",
+    "removeDemo": "Remove example data",
+    "removeDemoConfirm": "Remove the example data? Your own entries stay.",
+    "loadDemoHint": "Example data is added next to your own entries and can be removed here again."
   },
   "capture": {
     "title": "Bring over",

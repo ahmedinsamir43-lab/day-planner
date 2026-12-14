@@ -10,6 +10,9 @@ import { DEFAULT_SETTINGS, PROJECT_COLORS, type CalendarBlock, type Collection, 
 
 export const uid = (): string => crypto.randomUUID()
 
+/** The examples carry this prefix in their ids, so they can be told from the user's own things and taken out again. */
+export const isDemo = (x: { id: string }): boolean => x.id.startsWith('demo-')
+
 /** Changed here after it was last written to Google. */
 export const isDirty = (b: CalendarBlock): boolean => (b.modifiedAt ?? 0) > (b.pushedAt ?? 0)
 
@@ -456,7 +459,8 @@ export function makeRepo(db: PlannerDB) {
       const blocks = await db.blocks.toArray()
       return {
         deleted: row?.googleDeleted ?? [],
-        insert: blocks.filter((b) => b.source === 'local' && !b.externalId && b.end > from && b.end > b.start),
+        // The examples are for looking around; they do not belong in a real calendar.
+        insert: blocks.filter((b) => b.source === 'local' && !b.externalId && !isDemo(b) && b.end > from && b.end > b.start),
         patch: blocks.filter((b) => b.externalId && isDirty(b)),
       }
     },
@@ -575,20 +579,44 @@ export function makeRepo(db: PlannerDB) {
       return true
     },
 
-    /** Fills an empty app with example data. Does nothing, and returns false, once there are tasks or projects. */
+    /** Adds the example data next to whatever is there; nothing of the user's own is touched.
+        Does nothing, and returns false, while examples are already loaded. */
     async loadDemo(data: DemoData): Promise<boolean> {
       return db.transaction('rw', [db.projects, db.tasks, db.timeEntries, db.blocks, db.collections, db.items], async () => {
-        if ((await db.tasks.count()) > 0 || (await db.projects.count()) > 0) return false
+        if ((await db.tasks.filter(isDemo).count()) > 0 || (await db.projects.filter(isDemo).count()) > 0) return false
         // Collections the user already made stay; the examples come only into an empty shelf.
         if ((await db.collections.count()) === 0) {
-          await db.collections.bulkAdd(data.collections)
-          await db.items.bulkAdd(data.items)
+          await db.collections.bulkPut(data.collections)
+          await db.items.bulkPut(data.items)
         }
-        await db.projects.bulkAdd(data.projects)
-        await db.tasks.bulkAdd(data.tasks)
-        await db.timeEntries.bulkAdd(data.timeEntries)
-        await db.blocks.bulkAdd(data.blocks)
+        // Put, not add: a leftover of earlier examples, such as an appointment, is simply renewed.
+        await db.projects.bulkPut(data.projects)
+        await db.tasks.bulkPut(data.tasks)
+        await db.timeEntries.bulkPut(data.timeEntries)
+        await db.blocks.bulkPut(data.blocks)
         return true
+      })
+    },
+
+    /** Takes the example data out again and leaves the user's own things: a task of their own in an
+        example project stays, without the project. What hangs on an example goes with it. */
+    async removeDemo(): Promise<void> {
+      await db.transaction('rw', db.tables, async () => {
+        const taskIds = await db.tasks.filter(isDemo).primaryKeys()
+        const projectIds = await db.projects.filter(isDemo).primaryKeys()
+        const collectionIds = await db.collections.filter(isDemo).primaryKeys()
+        const blocks = await db.blocks.filter((b) => isDemo(b) || (!!b.taskId && taskIds.includes(b.taskId))).toArray()
+        await forgetAtGoogle(blocks)
+        await db.blocks.bulkDelete(blocks.map((b) => b.id))
+        await db.timeEntries.filter((e) => isDemo(e) || taskIds.includes(e.taskId)).delete()
+        await db.attachments.where('taskId').anyOf(taskIds).delete()
+        await db.tasks.bulkDelete(taskIds)
+        await db.tasks.where('projectId').anyOf(projectIds).modify({ projectId: null })
+        await db.projects.bulkDelete(projectIds)
+        const itemIds = await db.items.filter((i) => isDemo(i) || collectionIds.includes(i.collectionId)).primaryKeys()
+        await db.files.where('itemId').anyOf(itemIds).delete()
+        await db.items.bulkDelete(itemIds)
+        await db.collections.bulkDelete(collectionIds)
       })
     },
 

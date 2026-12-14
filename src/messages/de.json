@@ -197,7 +197,10 @@
     "storageWhere": "Gespeichert in diesem Browser unter {origin}: {tasks, plural, one {# Aufgabe} other {# Aufgaben}}, {blocks, plural, one {# Block} other {# Blöcke}}.",
     "storageKept": "Der Browser hat zugesagt, die Daten nicht von sich aus zu löschen.",
     "storageLoose": "Der Browser darf sie von sich aus löschen, etwa bei wenig Speicherplatz.",
-    "storageKeep": "Dauerhaft speichern"
+    "storageKeep": "Dauerhaft speichern",
+    "removeDemo": "Beispieldaten entfernen",
+    "removeDemoConfirm": "Die Beispieldaten entfernen? Deine eigenen Einträge bleiben erhalten.",
+    "loadDemoHint": "Beispieldaten kommen zu deinen eigenen Einträgen dazu und lassen sich hier wieder entfernen."
   },
   "capture": {
     "title": "Übertragen",

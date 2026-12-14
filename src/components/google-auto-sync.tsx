@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { useData } from '@/lib/data'
 import { dayStart } from '@/lib/dates'
 import { syncGoogle } from '@/lib/google-sync'
-import { isDirty } from '@/lib/repo'
+import { isDemo, isDirty } from '@/lib/repo'
 
 /** How often a connected calendar is read again while the app is open. */
 const EVERY = 5 * 60_000
@@ -19,7 +19,7 @@ export function GoogleAutoSync() {
   const clientId = settings.googleClientId
   const connected = !!clientId && settings.googleSyncedAt !== null
   const from = dayStart(today)
-  const pending = (settings.googleDeleted ?? []).length + allBlocks.filter((b) => (b.source === 'local' && !b.externalId && b.end > from) || (!!b.externalId && isDirty(b))).length
+  const pending = (settings.googleDeleted ?? []).length + allBlocks.filter((b) => (b.source === 'local' && !b.externalId && !isDemo(b) && b.end > from) || (!!b.externalId && isDirty(b))).length
   const untitled = t('untitled')
 
   useEffect(() => {
