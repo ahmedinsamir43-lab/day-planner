@@ -144,6 +144,8 @@ export interface Settings {
   space: Space | 'all'
   /** How the day is worked: ticking off a list, or giving tasks a time on the timeline. */
   dayMode: 'list' | 'timebox'
+  /** Whether the week calendar shows the tasks that still have no time, to drag them in. */
+  calendarShelf: boolean
   /** The arrangement of the day screen, one for each way of working. */
   dashboard: Record<'list' | 'timebox', DayLayout>
   /** OAuth client id for the Google Calendar sync; empty while not set up. */
@@ -163,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
   insertAt: 'bottom',
   space: 'work',
   dayMode: 'list',
+  calendarShelf: true,
   dashboard: DEFAULT_DASHBOARD,
   googleClientId: '',
   googleSyncedAt: null,

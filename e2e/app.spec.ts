@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const quickAdd = (page: Page) => page.getByPlaceholder('Aufgabe hinzufügen …')
 const dayList = (page: Page) => page.getByRole('list', { name: 'Aufgaben' })
@@ -10,6 +10,15 @@ async function addTasks(page: Page, ...lines: string[]) {
     await quickAdd(page).press('Enter')
   }
   await expect(dayList(page).getByRole('listitem')).toHaveCount(lines.length)
+}
+
+/** Picks an element up with the mouse and carries it to a point, without letting go yet. */
+async function carry(page: Page, from: Locator, to: { x: number; y: number }) {
+  const box = (await from.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 8, box.y + box.height / 2 + 8, { steps: 3 })
+  await page.mouse.move(to.x, to.y, { steps: 10 })
 }
 
 test.beforeEach(async ({ page }) => {
@@ -106,6 +115,67 @@ test('timeboxing gives the tasks of the day a time', async ({ page }) => {
   // The way of working is remembered.
   await page.reload()
   await expect(page.getByRole('button', { name: 'Timeboxing', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('tasks are dragged from the list into the calendar, around what is already there', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Konzept 1h', 'Mails 30m', 'Anruf')
+  await sidebar(page).getByRole('link', { name: 'Kalender', exact: true }).click()
+
+  const shelf = page.getByRole('region', { name: 'Aufgaben' })
+  await expect(shelf.getByRole('listitem')).toHaveCount(3)
+  const tuesday = page.locator('[data-timeline-day="2026-12-15"]')
+  // The point in Tuesday's column at the given hour: the time under the pointer is the one that counts.
+  const at = async (hour: number) => {
+    const col = (await tuesday.boundingBox())!
+    return { x: col.x + col.width / 2, y: col.y + hour * 48 + 2 }
+  }
+
+  // Onto a free time: the task lands there, for as long as its estimate says, and moves to that day.
+  await carry(page, shelf.getByRole('listitem').filter({ hasText: 'Konzept' }), await at(10))
+  await expect(tuesday.locator('[data-drop-preview]')).toContainText('10:00–11:00')
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Konzept, 10:00–11:00' })).toBeVisible()
+  await expect(shelf.getByRole('listitem')).toHaveCount(2)
+
+  // Onto a taken time: the preview already shows the nearest gap, and that is where it lands.
+  await carry(page, shelf.getByRole('listitem').filter({ hasText: 'Mails' }), await at(10.5))
+  await expect(tuesday.locator('[data-drop-preview]')).toContainText('11:00–11:30')
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Mails, 11:00–11:30' })).toBeVisible()
+
+  // Without dragging: the clock gives a task the next free time.
+  await shelf.getByRole('button', { name: 'Nächste freie Zeit für „Anruf“' }).click()
+  await expect(shelf.getByRole('status')).toContainText('Heute, 08:00–08:30')
+  await expect(page.getByRole('button', { name: 'Anruf, 08:00–08:30' })).toBeVisible()
+  await expect(shelf.getByRole('listitem')).toHaveCount(0)
+
+  // The tasks went along to their day.
+  await sidebar(page).getByRole('link', { name: 'Heute', exact: true }).click()
+  await expect(dayList(page).getByRole('listitem')).toHaveText([/Anruf/])
+})
+
+test('a task dropped on the appointments gets the next free time', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 14, 7, 0) })
+  await page.reload()
+  await addTasks(page, 'Konzept 1h', 'Mails 30m')
+  const agenda = page.getByRole('region', { name: 'Termine' })
+  const middle = async () => {
+    const box = (await agenda.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const handle = (title: string) => dayList(page).getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Verschieben' })
+
+  await carry(page, handle('Konzept'), await middle())
+  await expect(agenda.getByText('Hier loslassen: nächste freie Zeit')).toBeVisible()
+  await page.mouse.up()
+  await expect(agenda).toContainText('08:00–09:00')
+
+  await carry(page, handle('Mails'), await middle())
+  await page.mouse.up()
+  await expect(agenda).toContainText('09:00–09:30')
+  await expect(dayList(page).getByRole('listitem').filter({ hasText: 'Mails' })).toContainText('09:00–09:30')
 })
 
 test('a pasted screenshot is read and becomes a task with day and time', async ({ page, context }) => {

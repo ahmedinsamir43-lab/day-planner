@@ -61,11 +61,11 @@
     "emptyFiltered": "No tasks for this filter",
     "done": "Done ({count})",
     "timeline": "Schedule",
-    "timelineHint": "Drag a task onto a time, or draw a block in the grid.",
+    "timelineHint": "Drag a task onto a time; taken times are avoided. Or drag in the grid to draw a block.",
     "planDay": "Plan my day",
     "planDayHint": "Puts the tasks without a time into the free slots until 8 pm, in list order.",
     "agenda": "Appointments",
-    "agendaEmpty": "No appointments on this day.",
+    "agendaEmpty": "No appointments on this day. Drag a task here and it gets the next free time.",
     "addBlock": "Add an appointment or block",
     "inbox": "Inbox",
     "inboxHint": "No day yet. Drag a task into the list to plan it.",
@@ -87,7 +87,8 @@
     "layoutStats": "Figures",
     "layoutAdd": "Show:",
     "layoutReset": "Reset",
-    "layoutDone": "Done"
+    "layoutDone": "Done",
+    "agendaDrop": "Let go here: next free time"
   },
   "task": {
     "dialogTitle": "Task",
@@ -312,8 +313,17 @@
     "legendPlanned": "Time block (project colour)",
     "legendExternal": "Appointment",
     "legendTracked": "Tracked time",
-    "hint": "Drag to create a block. Blocks can be moved, and resized at the bottom edge.",
-    "legendDone": "Done"
+    "hint": "Drag in the grid to create a block. Blocks can be moved, and resized at the bottom.",
+    "legendDone": "Done",
+    "shelfTitle": "Tasks",
+    "shelfToggle": "Show tasks without a time beside the calendar",
+    "shelfHint": "Drag a task onto a day and time. If that time is taken, it moves to the nearest gap. The clock gives it the next free time.",
+    "shelfEmpty": "Everything has a time. Open tasks of this week and from the inbox appear here.",
+    "shelfToday": "Today",
+    "shelfInbox": "Inbox",
+    "autoSlot": "Next free time for “{title}”",
+    "autoDone": "“{title}”: {day}, {time}",
+    "autoNone": "Nothing is free for “{title}” in the next seven days between 8 am and 8 pm."
   },
   "plan": {
     "titleAccent": "Plan",

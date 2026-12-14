@@ -271,6 +271,63 @@ export function autoPlan(tasks: Task[], blocks: CalendarBlock[], day: ISODate, f
   return out
 }
 
+/* ---------- placing one task on the timeline ---------- */
+
+type Span = { startMin: number; endMin: number }
+
+const busyOn = (blocks: CalendarBlock[], day: ISODate, ignoreId?: string): Span[] => {
+  const busy: Span[] = []
+  for (const b of blocks) {
+    if (b.id === ignoreId) continue
+    const c = clipToDay(b.start, b.end, day)
+    if (c) busy.push(c)
+  }
+  return busy.sort((a, b) => a.startMin - b.startMin)
+}
+
+/** The first start at or after `from` where `length` minutes are free, or null when the day is over before that. */
+const gapAfter = (busy: Span[], from: number, length: number, until: number): number | null => {
+  let start = Math.ceil(from / 15) * 15
+  for (const b of busy) {
+    if (b.endMin <= start) continue
+    if (b.startMin >= start + length) break
+    start = Math.ceil(b.endMin / 15) * 15
+  }
+  return start + length <= until ? start : null
+}
+
+/** The last start at or before `from` where `length` minutes are free, or null when there is none. */
+const gapBefore = (busy: Span[], from: number, length: number): number | null => {
+  let start = Math.floor(from / 15) * 15
+  for (const b of [...busy].reverse()) {
+    if (b.startMin >= start + length) continue
+    if (b.endMin <= start) break
+    start = Math.floor((b.startMin - length) / 15) * 15
+  }
+  return start >= 0 ? start : null
+}
+
+/** Where a task of `length` minutes lands when it is let go at `wantMin`: right there if that time is free,
+    otherwise in the nearest gap before or after. On a day without such a gap it stays where it was dropped. */
+export function freeSlot(blocks: CalendarBlock[], day: ISODate, wantMin: number, length: number, ignoreId?: string): Span {
+  const want = Math.max(0, Math.min(Math.round(wantMin / 15) * 15, 1440 - length))
+  const busy = busyOn(blocks, day, ignoreId)
+  const after = gapAfter(busy, want, length, 1440)
+  const before = gapBefore(busy, want, length)
+  const start = after === null ? (before ?? want) : before === null || after - want <= want - before ? after : before
+  return { startMin: start, endMin: start + length }
+}
+
+/** The next free time for a task: on the first of `days` that still has `length` minutes free between
+    `from(day)` and `toMin`. Null when none of the days has room. */
+export function nextFreeSlot(blocks: CalendarBlock[], days: ISODate[], length: number, from: (day: ISODate) => number, toMin: number, ignoreId?: string): (Span & { day: ISODate }) | null {
+  for (const day of days) {
+    const start = gapAfter(busyOn(blocks, day, ignoreId), from(day), length, toMin)
+    if (start !== null) return { day, startMin: start, endMin: start + length }
+  }
+  return null
+}
+
 /* ---------- review ---------- */
 
 export interface DayReview {

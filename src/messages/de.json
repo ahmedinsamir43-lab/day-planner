@@ -61,11 +61,11 @@
     "emptyFiltered": "Keine Aufgaben für diesen Filter",
     "done": "Erledigt ({count})",
     "timeline": "Zeitplan",
-    "timelineHint": "Zieh eine Aufgabe auf eine Uhrzeit, oder zieh im Raster einen Block auf.",
+    "timelineHint": "Zieh eine Aufgabe auf eine Uhrzeit; belegte Zeiten werden umgangen. Oder zieh im Raster einen Block auf.",
     "planDay": "Tag einplanen",
     "planDayHint": "Verteilt die Aufgaben ohne Uhrzeit der Reihe nach auf die freien Zeiten bis 20 Uhr.",
     "agenda": "Termine",
-    "agendaEmpty": "Keine Termine an diesem Tag.",
+    "agendaEmpty": "Keine Termine an diesem Tag. Zieh eine Aufgabe hierher, dann bekommt sie die nächste freie Zeit.",
     "addBlock": "Termin oder Block hinzufügen",
     "inbox": "Eingang",
     "inboxHint": "Noch ohne Tag. Zieh eine Aufgabe in die Liste, um sie einzuplanen.",
@@ -87,7 +87,8 @@
     "layoutStats": "Kennzahlen",
     "layoutAdd": "Einblenden:",
     "layoutReset": "Zurücksetzen",
-    "layoutDone": "Fertig"
+    "layoutDone": "Fertig",
+    "agendaDrop": "Hier loslassen: nächste freie Zeit"
   },
   "task": {
     "dialogTitle": "Aufgabe",
@@ -312,8 +313,17 @@
     "legendPlanned": "Zeitblock (Projektfarbe)",
     "legendExternal": "Termin",
     "legendTracked": "Erfasste Zeit",
-    "hint": "Ziehen legt einen Block an. Blöcke lassen sich verschieben und unten in der Länge ändern.",
-    "legendDone": "Erledigt"
+    "hint": "Ziehen im Raster legt einen Block an. Blöcke lassen sich verschieben und unten in der Länge ändern.",
+    "legendDone": "Erledigt",
+    "shelfTitle": "Aufgaben",
+    "shelfToggle": "Aufgaben ohne Uhrzeit neben dem Kalender zeigen",
+    "shelfHint": "Zieh eine Aufgabe auf Tag und Uhrzeit. Ist die Zeit belegt, rückt sie in die nächste Lücke. Die Uhr gibt ihr die nächste freie Zeit.",
+    "shelfEmpty": "Alles hat eine Zeit. Offene Aufgaben dieser Woche und aus dem Eingang erscheinen hier.",
+    "shelfToday": "Heute",
+    "shelfInbox": "Eingang",
+    "autoSlot": "Nächste freie Zeit für „{title}“",
+    "autoDone": "„{title}“: {day}, {time}",
+    "autoNone": "Für „{title}“ ist in den nächsten sieben Tagen zwischen 8 und 20 Uhr nichts frei."
   },
   "plan": {
     "titleAccent": "Die Woche",

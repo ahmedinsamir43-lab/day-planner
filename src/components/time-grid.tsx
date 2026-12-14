@@ -9,6 +9,7 @@ import { blocksOfDay, clipToDay, daySplit } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import type { CalendarBlock, ISODate } from '@/lib/types'
 import { BlockDialog } from './block-dialog'
+import type { DropPreview } from './timeline-drop'
 import { cx } from './ui'
 
 const SNAP = 15
@@ -27,7 +28,7 @@ type Editing = { block: CalendarBlock } | { draft: { start: number; end: number 
 function DropColumn({ day, children, className }: { day: ISODate; children: ReactNode; className: string }) {
   const { setNodeRef, isOver } = useDroppable({ id: `timeline:${day}`, data: { type: 'timeline', day } })
   return (
-    <div ref={setNodeRef} data-timeline-day={day} className={cx(className, isOver && 'bg-accent-soft')}>
+    <div ref={setNodeRef} data-timeline-day={day} className={cx(className, isOver && 'bg-accent-soft/40')}>
       {children}
     </div>
   )
@@ -36,7 +37,7 @@ function DropColumn({ day, children, className }: { day: ISODate; children: Reac
 /** The hour grid of one or more days: planned blocks in project colour, appointments from
     outside in neutral grey, finished tasks hatched, tracked time as a narrow strip, and a line for the current time.
     Blocks are drawn, moved and resized with the mouse; every change is also possible in the dialog. */
-export function TimeGrid({ days, hourHeight = 48, header, droppable, className }: { days: ISODate[]; hourHeight?: number; header?: boolean; droppable?: boolean; className?: string }) {
+export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, className }: { days: ISODate[]; hourHeight?: number; header?: boolean; droppable?: boolean; preview?: DropPreview | null; className?: string }) {
   const t = useTranslations('block')
   const locale = useLocale()
   const { blocks, entries, allTasks: tasks, projectById, today } = useData()
@@ -199,6 +200,14 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, className }
             <span className="tnum">
               {fmtTime(drag.startMin)}–{fmtTime(drag.endMin)}
             </span>
+          </div>
+        )}
+        {preview?.day === day && (
+          <div data-drop-preview className="pointer-events-none absolute right-1 left-2.5 z-20 overflow-hidden rounded-md border border-dashed border-accent-ink bg-accent-soft px-1.5 py-0.5 text-xs leading-tight" style={{ top: px(preview.startMin), height: Math.max(px(SNAP), px(preview.endMin - preview.startMin)) }}>
+            <span className="tnum font-medium whitespace-nowrap">
+              {fmtTime(preview.startMin)}–{fmtTime(preview.endMin)}
+            </span>{' '}
+            {preview.endMin - preview.startMin >= 45 && <span className="text-muted">{preview.title}</span>}
           </div>
         )}
         {day === today && (

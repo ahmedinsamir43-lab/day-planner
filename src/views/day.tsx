@@ -1,6 +1,6 @@
 'use client'
 
-import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
+import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useDndContext, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
@@ -11,11 +11,12 @@ import { IconClose, IconDown, IconFilter, IconLayout, IconLeft, IconPlus, IconRi
 import { QuickAdd } from '@/components/quick-add'
 import { SortableTaskCard, TaskCard } from '@/components/task-card'
 import { TimeGrid } from '@/components/time-grid'
+import { boxTask, DEFAULT_BOX_MIN, ownBlock, PLAN_FROM, PLAN_TO, useTimelineDrop } from '@/components/timeline-drop'
 import { Button, cx, Dot, IconButton, MenuItem, Popover, Segmented } from '@/components/ui'
 import { addWidget, cleanLayout, collectionOf, hiddenWidgets, removeWidget, REQUIRED, shiftWidget, switchColumn, type Column } from '@/lib/dashboard'
 import { useData, useNow } from '@/lib/data'
 import { addDays, atMinutes, dayMonthLong, dayOfMonth, fmtHours, fmtMinutes, fmtTime, minutesOfDay, rangeDays, startOfWeek, weekdayLong, weekdayShort } from '@/lib/dates'
-import { autoPlan, BACKLOG, blocksOfDay, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
+import { autoPlan, BACKLOG, blocksOfDay, nextFreeSlot, daySplit, doneTasksOf, openTasksOf, runningEntry, trackedByTask } from '@/lib/logic'
 import { repo } from '@/lib/repo'
 import { demoData } from '@/lib/seed'
 import { DEFAULT_DASHBOARD, type CalendarBlock, type DayLayout, type ISODate, type Task } from '@/lib/types'
@@ -24,10 +25,8 @@ import { DEFAULT_DASHBOARD, type CalendarBlock, type DayLayout, type ISODate, ty
 type Filter = string
 
 const HOUR = 52
-/** The working day that "plan my day" fills, in minutes after midnight. */
-const PLAN_FROM = 8 * 60
-const PLAN_TO = 20 * 60
 const isTimeline = (id: unknown) => String(id).startsWith('timeline:')
+const isAgenda = (id: unknown) => String(id).startsWith('agenda:')
 
 /** Over the timeline, the timeline wins. Elsewhere a card under the pointer beats the list around it. */
 const collision: CollisionDetection = (args) => {
@@ -37,7 +36,7 @@ const collision: CollisionDetection = (args) => {
   const card = hits.find((h) => h.data?.droppableContainer.data.current?.type === 'task')
   if (card) return [card]
   if (hits.length > 0) return [hits[0]]
-  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((d) => !isTimeline(d.id)) })
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((d) => !isTimeline(d.id) && !isAgenda(d.id)) })
 }
 
 function DropList({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
@@ -85,9 +84,12 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
   const b = useTranslations('block')
   const { blocks, allTasks, projectById } = useData()
   const [editing, setEditing] = useState<CalendarBlock | null>(null)
+  // A task let go here gets the next free time of the day.
+  const { setNodeRef, isOver } = useDroppable({ id: `agenda:${day}`, data: { type: 'agenda', day } })
+  const dragging = useDndContext().active !== null
   const items = blocksOfDay(blocks, day).sort((x, y) => x.startMin - y.startMin)
   return (
-    <section aria-labelledby="agenda-title" className="rounded-2xl border border-line bg-surface p-4">
+    <section ref={setNodeRef} aria-labelledby="agenda-title" className={cx('rounded-2xl border bg-surface p-4 transition-colors', isOver ? 'border-accent-ink bg-accent-soft/60' : dragging ? 'border-dashed border-line-strong' : 'border-line')}>
       <div className="mb-2 flex items-center justify-between">
         <h2 id="agenda-title" className="font-semibold">
           {t('agenda')}
@@ -96,8 +98,9 @@ function Agenda({ day, onAdd }: { day: ISODate; onAdd: () => void }) {
           <IconPlus size={15} />
         </IconButton>
       </div>
+      {dragging && <p className="mb-2 text-xs font-medium text-accent-ink">{t('agendaDrop')}</p>}
       {items.length === 0 ? (
-        <p className="text-sm text-muted">{t('agendaEmpty')}</p>
+        <p className="text-sm text-muted">{dragging ? '' : t('agendaEmpty')}</p>
       ) : (
         <ul className="space-y-1.5">
           {items.map(({ item, startMin, endMin }) => {
@@ -220,6 +223,7 @@ export function DayView() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [adding, setAdding] = useState<{ start: number; end: number } | null>(null)
   const [customizing, setCustomizing] = useState(false)
+  const drop = useTimelineDrop(HOUR)
   const day = picked ?? today
   const pick = (d: ISODate) => setPicked(d === today ? null : d)
   const mode = settings.dayMode
@@ -262,25 +266,21 @@ export function DayView() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e
     setDragId(null)
+    // Let go over the timeline: a time box at the time under the pointer, or in the nearest gap.
+    if (drop.onDragEnd(e)) return
     if (!over || active.id === over.id) return
     const task = tasks.find((x) => x.id === active.id)
     if (!task) return
-    if (isTimeline(over.id)) {
-      // Dropped on the timeline: a time box where the card's top edge was let go.
-      const column = document.querySelector(`[data-timeline-day="${day}"]`)
-      const card = active.rect.current.translated
-      if (!column || !card) return
-      const length = task.estimateMin ?? 30
-      const min = Math.round((((card.top - column.getBoundingClientRect().top) / HOUR) * 60) / 15) * 15
-      const start = Math.max(0, Math.min(min, 1440 - length))
-      void (async () => {
-        if (task.plannedFor !== day) await repo.sendTask(task.id, day)
-        const old = boxOf.get(task.id)?.item
-        if (old) await repo.updateBlock(old.id, { start: atMinutes(day, start), end: atMinutes(day, start + length) })
-        else await repo.addBlock({ taskId: task.id, title: task.title, type: 'planned', start: atMinutes(day, start), end: atMinutes(day, start + length) })
-      })()
+    if (over.data.current?.type === 'agenda') {
+      // Let go over the appointments: the next free time of that day, from now on if it is today.
+      const from = day === today ? Math.max(PLAN_FROM, minutesOfDay(now)) : PLAN_FROM
+      const length = task.estimateMin ?? DEFAULT_BOX_MIN
+      const own = ownBlock(blocks, task.id, day)?.id
+      const slot = nextFreeSlot(allBlocks, [day], length, () => from, PLAN_TO, own) ?? nextFreeSlot(allBlocks, [day], length, () => from, 1440, own)
+      if (slot) void boxTask(task, blocks, slot)
       return
     }
     const key = over.data.current?.listKey as string | undefined
@@ -410,7 +410,7 @@ export function DayView() {
               {t('planDay')}
             </Button>
           </div>
-          <TimeGrid days={[day]} hourHeight={HOUR} droppable className={cx('h-[34rem] overflow-hidden rounded-2xl border border-line bg-surface', alone && 'lg:h-[calc(100vh-8rem)] lg:min-h-80')} />
+          <TimeGrid days={[day]} hourHeight={HOUR} droppable preview={drop.preview} className={cx('h-[34rem] overflow-hidden rounded-2xl border border-line bg-surface', alone && 'lg:h-[calc(100vh-8rem)] lg:min-h-80')} />
         </section>
       )
     }
@@ -522,7 +522,15 @@ export function DayView() {
         />
       )}
 
-      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e) => setDragId(String(e.active.id))}
+        onDragMove={drop.onDragMove}
+        onDragOver={drop.onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => {
+          setDragId(null)
+          drop.cancel()
+        }}
+      >
         {twoColumns ? (
           <div className={cx('grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8', side.includes('timeline') || side.includes('tasks') ? 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
             <div className="min-w-0 space-y-8">{columnOf(main, false)}</div>
@@ -531,7 +539,20 @@ export function DayView() {
         ) : (
           <div className="mx-auto max-w-3xl space-y-8">{columnOf([...main, ...side], false)}</div>
         )}
-        <DragOverlay>{dragTask && <ul><TaskCard {...card(dragTask)} compact={dragTask.plannedFor === null} overlay /></ul>}</DragOverlay>
+        <DragOverlay>
+          {dragTask &&
+            (drop.preview ? (
+              // Over the timeline the card shrinks to a chip above the pointer, so the landing spot stays in view.
+              <div className="ml-auto w-fit max-w-64 -translate-y-full truncate rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 text-sm font-medium shadow-lg">
+                <span className="mr-2 text-muted tabular-nums">{fmtTime(drop.preview.startMin)}</span>
+                {dragTask.title}
+              </div>
+            ) : (
+              <ul>
+                <TaskCard {...card(dragTask)} compact={dragTask.plannedFor === null} overlay />
+              </ul>
+            ))}
+        </DragOverlay>
       </DndContext>
       {adding && <BlockDialog draft={adding} onClose={() => setAdding(null)} />}
     </div>

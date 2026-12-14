@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, atMinutes, fmtClock, fmtHours, fmtMinutes, isoWeek, parseTime, startOfWeek } from './dates'
-import { autoPlan, BACKLOG, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
+import { autoPlan, BACKLOG, freeSlot, nextFreeSlot, hourTicks, inSpace, reviewDays, msByDay, pickFocusTask, blocksOfDay, clipToDay, daySplit, layoutSpans, movePatches, openTasksOf, parseQuickAdd, rolloverPatches, sortIndexFor, timeSplit, trackedByTask } from './logic'
 import type { CalendarBlock, Project, Task, TimeEntry } from './types'
 
 const MON = '2026-12-14'
@@ -231,5 +231,46 @@ describe('review', () => {
     expect(hourTicks(3.2)).toEqual([0, 1, 2, 3, 4])
     expect(hourTicks(7)).toEqual([0, 2, 4, 6, 8])
     expect(hourTicks(9.5)).toEqual([0, 3, 6, 9, 12])
+  })
+})
+
+describe('placing a dropped task', () => {
+  const block = (startMin: number, endMin: number, id = `b${startMin}`): CalendarBlock => ({ id, taskId: null, title: 'x', start: atMinutes(MON, startMin), end: atMinutes(MON, endMin), type: 'external', space: null, source: 'local', externalId: null })
+  const at = (h: number, m = 0) => h * 60 + m
+
+  it('lands where it is dropped when that time is free, on the quarter hour', () => {
+    expect(freeSlot([], MON, at(9, 7), 30)).toEqual({ startMin: at(9), endMin: at(9, 30) })
+    expect(freeSlot([block(at(10), at(11))], MON, at(9, 22), 30)).toEqual({ startMin: at(9, 15), endMin: at(9, 45) })
+    expect(freeSlot([], MON, at(23, 50), 60)).toEqual({ startMin: at(23), endMin: at(24) })
+    expect(freeSlot([], MON, -40, 30)).toEqual({ startMin: 0, endMin: 30 })
+  })
+
+  it('moves to the nearest gap when the time is taken', () => {
+    const meeting = [block(at(10), at(11))]
+    // Dropped late in the meeting: after it. Dropped early in it: before it.
+    expect(freeSlot(meeting, MON, at(10, 45), 30)).toEqual({ startMin: at(11), endMin: at(11, 30) })
+    expect(freeSlot(meeting, MON, at(10, 5), 30)).toEqual({ startMin: at(9, 30), endMin: at(10) })
+    // Starts in the free time but would run into the meeting: pulled forward so it ends when the meeting starts.
+    expect(freeSlot(meeting, MON, at(9, 30), 60)).toEqual({ startMin: at(9), endMin: at(10) })
+    // Two appointments with a gap that is too small in between.
+    expect(freeSlot([block(at(9), at(10)), block(at(10, 15), at(11))], MON, at(9, 45), 30)).toEqual({ startMin: at(11), endMin: at(11, 30) })
+  })
+
+  it('ignores the block that is being moved, and other days', () => {
+    expect(freeSlot([block(at(10), at(11), 'own')], MON, at(10, 15), 30, 'own')).toEqual({ startMin: at(10, 15), endMin: at(10, 45) })
+    expect(freeSlot([block(at(10), at(11))], addDays(MON, 1), at(10, 15), 30)).toEqual({ startMin: at(10, 15), endMin: at(10, 45) })
+  })
+
+  it('stays put on a day without any gap', () => {
+    expect(freeSlot([block(0, 1440)], MON, at(10), 30)).toEqual({ startMin: at(10), endMin: at(10, 30) })
+  })
+
+  it('finds the next free time, today first, then on the following days', () => {
+    const TUE = addDays(MON, 1)
+    const from = (day: string) => (day === MON ? at(14, 5) : at(8))
+    expect(nextFreeSlot([], [MON, TUE], 60, from, at(20))).toEqual({ day: MON, startMin: at(14, 15), endMin: at(15, 15) })
+    expect(nextFreeSlot([block(at(14), at(19, 30))], [MON, TUE], 60, from, at(20))).toEqual({ day: TUE, startMin: at(8), endMin: at(9) })
+    expect(nextFreeSlot([block(at(14), at(19, 30))], [MON], 60, from, at(20))).toBeNull()
+    expect(nextFreeSlot([block(at(14), at(15), 'own')], [MON], 30, from, at(20), 'own')).toEqual({ day: MON, startMin: at(14, 15), endMin: at(14, 45) })
   })
 })
