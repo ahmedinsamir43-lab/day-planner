@@ -185,7 +185,7 @@
     "googleHow4": "Paste the client ID above and click “Sync”. Google then asks for read access to your calendar.",
     "googleDisconnect": "Disconnect and remove the Google appointments",
     "dataTitle": "Your data",
-    "dataIntro": "Everything is stored in this browser only. A backup is a file you can keep or load on another device. Attached images and files are not included.",
+    "dataIntro": "Everything lives in this browser and under this address only: another browser, a private window or another address has its own, empty store. Clearing the site's browser data clears this too. A backup is a file you can keep or load on another device. Attached images and files are not included.",
     "export": "Download backup",
     "import": "Load backup",
     "importConfirm": "The backup replaces all data in this browser. Continue?",
@@ -193,7 +193,11 @@
     "importBad": "This file is not a dayplanner backup.",
     "loadDemo": "Load example data",
     "clear": "Delete all data",
-    "clearConfirm": "Delete all projects, tasks, times and appointments in this browser? This cannot be undone."
+    "clearConfirm": "Delete all projects, tasks, times and appointments in this browser? This cannot be undone.",
+    "storageWhere": "Stored in this browser under {origin}: {tasks, plural, one {# task} other {# tasks}}, {blocks, plural, one {# block} other {# blocks}}.",
+    "storageKept": "The browser has agreed not to delete the data on its own.",
+    "storageLoose": "The browser may delete it on its own, for instance when space runs short.",
+    "storageKeep": "Store permanently"
   },
   "capture": {
     "title": "Bring over",

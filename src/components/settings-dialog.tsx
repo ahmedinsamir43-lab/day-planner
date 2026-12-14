@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useData } from '@/lib/data'
 import { syncGoogle } from '@/lib/google-sync'
 import { repo } from '@/lib/repo'
@@ -15,12 +15,18 @@ type SyncState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'ok'; added: numb
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settings')
   const locale = useLocale()
-  const { settings, locale: language, today, allTasks, allProjects } = useData()
+  const { settings, locale: language, today, allTasks, allProjects, allBlocks } = useData()
   const empty = allTasks.length === 0 && allProjects.length === 0
   const [clientId, setClientId] = useState(settings.googleClientId)
   const [sync, setSync] = useState<SyncState>({ kind: 'idle' })
   const [importState, setImportState] = useState<'idle' | 'ok' | 'bad'>('idle')
   const file = useRef<HTMLInputElement>(null)
+  // Whether the browser has promised to keep the data: null while unknown or where it cannot be asked.
+  const [kept, setKept] = useState<boolean | null>(null)
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setKept, () => {})
+  }, [])
+  const keep = () => void navigator.storage?.persist?.().then(setKept, () => {})
 
   const runSync = async () => {
     const id = clientId.trim()
@@ -141,6 +147,19 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <section className="border-t border-line pt-6">
           <h3 className="font-semibold">{t('dataTitle')}</h3>
           <p className="mt-1 text-sm text-muted">{t('dataIntro')}</p>
+          {/* Where the data is and how safe: two addresses, or two browsers, are two separate stores. */}
+          <p className="mt-2 text-sm" data-storage-info>
+            {t('storageWhere', { origin: typeof location === 'undefined' ? '' : location.host, tasks: allTasks.length, blocks: allBlocks.length })}{' '}
+            {kept === true && t('storageKept')}
+            {kept === false && (
+              <>
+                <span className="text-danger">{t('storageLoose')}</span>{' '}
+                <button type="button" className="underline underline-offset-2" onClick={keep}>
+                  {t('storageKeep')}
+                </button>
+              </>
+            )}
+          </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button onClick={() => void exportBackup()}>{t('export')}</Button>
             <Button onClick={() => file.current?.click()}>{t('import')}</Button>

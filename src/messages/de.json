@@ -185,7 +185,7 @@
     "googleHow4": "Die Client-ID oben einfügen und auf „Synchronisieren“ klicken. Google fragt dann nach Lesezugriff auf deinen Kalender.",
     "googleDisconnect": "Verbindung trennen und Google-Termine entfernen",
     "dataTitle": "Deine Daten",
-    "dataIntro": "Alles liegt nur in diesem Browser. Eine Sicherung ist eine Datei, die du aufbewahren oder auf einem anderen Gerät einspielen kannst. Angehängte Bilder und Dateien sind nicht enthalten.",
+    "dataIntro": "Alles liegt nur in diesem Browser und unter dieser Adresse: ein anderer Browser, ein privates Fenster oder eine andere Adresse haben einen eigenen, leeren Speicher. Wer die Browserdaten der Seite löscht, löscht auch das hier. Eine Sicherung ist eine Datei, die du aufbewahren oder auf einem anderen Gerät einspielen kannst. Angehängte Bilder und Dateien sind nicht enthalten.",
     "export": "Sicherung herunterladen",
     "import": "Sicherung einspielen",
     "importConfirm": "Die Sicherung ersetzt alle Daten in diesem Browser. Fortfahren?",
@@ -193,7 +193,11 @@
     "importBad": "Diese Datei ist keine dayplanner-Sicherung.",
     "loadDemo": "Beispieldaten laden",
     "clear": "Alle Daten löschen",
-    "clearConfirm": "Alle Projekte, Aufgaben, Zeiten und Termine in diesem Browser löschen? Das lässt sich nicht rückgängig machen."
+    "clearConfirm": "Alle Projekte, Aufgaben, Zeiten und Termine in diesem Browser löschen? Das lässt sich nicht rückgängig machen.",
+    "storageWhere": "Gespeichert in diesem Browser unter {origin}: {tasks, plural, one {# Aufgabe} other {# Aufgaben}}, {blocks, plural, one {# Block} other {# Blöcke}}.",
+    "storageKept": "Der Browser hat zugesagt, die Daten nicht von sich aus zu löschen.",
+    "storageLoose": "Der Browser darf sie von sich aus löschen, etwa bei wenig Speicherplatz.",
+    "storageKeep": "Dauerhaft speichern"
   },
   "capture": {
     "title": "Übertragen",

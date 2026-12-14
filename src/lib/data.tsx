@@ -75,6 +75,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (ready) void repo.rollover(today)
   }, [ready, today])
 
+  // Everything lives in this browser alone. Once there is something to lose, ask the browser to keep it:
+  // without that it may empty the storage of a site on its own, for instance when space runs short.
+  const worthKeeping = ready && ((tasks?.length ?? 0) > 0 || (blocks?.length ?? 0) > 0 || (projects?.length ?? 0) > 0)
+  useEffect(() => {
+    if (worthKeeping) void navigator.storage?.persist?.().catch(() => {})
+  }, [worthKeeping])
+
   const data = useMemo<Data>(() => {
     const settings: Settings = settingsRow ? { ...DEFAULT_SETTINGS, ...settingsRow } : DEFAULT_SETTINGS
     const allCollections = [...(collections ?? EMPTY)].sort((a, b) => a.sortIndex - b.sortIndex)
