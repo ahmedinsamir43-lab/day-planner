@@ -60,8 +60,12 @@ export interface CalendarBlock {
   space: Space | null
   /** Where the block comes from. Blocks from Google are replaced on every sync. */
   source: 'local' | 'google'
-  /** The id of the event at its source, to recognise it on the next sync. */
+  /** The id of the event at its source, to recognise it on the next sync. Local blocks get one once written to Google. */
   externalId: string | null
+  /** When the block was last changed here, for blocks that live at Google too. */
+  modifiedAt?: number
+  /** When the block was last written to Google. Changed later than that: Google still has to hear of it. */
+  pushedAt?: number
 }
 
 /** An image pasted into the app and kept with the task made from it. */
@@ -157,6 +161,8 @@ export interface Settings {
   googleSyncedAt: number | null
   /** Colours given to Google events by their title; events that arrive later wear them too. */
   googleColors: Record<string, string>
+  /** Events deleted here that still have to be deleted at Google. */
+  googleDeleted: string[]
 }
 
 export const DEFAULT_DASHBOARD: Settings['dashboard'] = {
@@ -176,6 +182,7 @@ export const DEFAULT_SETTINGS: Settings = {
   googleClientId: '',
   googleSyncedAt: null,
   googleColors: {},
+  googleDeleted: [],
 }
 
 /** The durations offered for picking with one click, in minutes. */

@@ -79,8 +79,6 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
     if (el) {
       const block = blocks.find((b) => b.id === el.dataset.blockId)
       if (!block) return
-      // Blocks from Google are replaced on every sync, so moving them here would not last.
-      if (block.source === 'google') return setEditing({ block })
       if (target.closest('[data-resize]')) setDrag({ mode: 'resize', id: block.id, start: block.start, end: block.end, ...base })
       else setDrag({ mode: 'move', id: block.id, grab: min - (block.start - dayStart(day)) / MIN_MS, start: block.start, end: block.end, ...base })
     } else {
@@ -179,7 +177,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
                   setEditing({ block: b })
                 }
               }}
-              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', b.source === 'google' ? 'cursor-pointer' : 'cursor-grab', done && 'hatch-done', pale.has(b.id) && 'faded', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
+              className={cx('absolute overflow-hidden rounded-md border-l-[3px] px-2 select-none', height < 20 ? 'text-[10px] leading-[11px]' : 'py-1 text-xs leading-tight', 'cursor-grab', done && 'hatch-done', pale.has(b.id) && 'faded', drag && drag.mode !== 'create' && drag.id === b.id && drag.moved && 'z-10 cursor-grabbing shadow-pop')}
               style={{
                 top: px(startMin) + 1,
                 height,
@@ -196,7 +194,7 @@ export function TimeGrid({ days, hourHeight = 48, header, droppable, preview, cl
                   {fmtTime(startMin)} · {fmtMinutes(endMin - startMin)}
                 </div>
               )}
-              {b.source !== 'google' && <div data-resize className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
+              <div data-resize className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />
             </div>
           )
         })}

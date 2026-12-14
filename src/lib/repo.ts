@@ -10,6 +10,9 @@ import { DEFAULT_SETTINGS, PROJECT_COLORS, type CalendarBlock, type Collection, 
 
 export const uid = (): string => crypto.randomUUID()
 
+/** Changed here after it was last written to Google. */
+export const isDirty = (b: CalendarBlock): boolean => (b.modifiedAt ?? 0) > (b.pushedAt ?? 0)
+
 /** Timer runs shorter than this are a slip of the finger and are not kept. */
 export const MIN_ENTRY_MS = 1000
 
@@ -43,6 +46,16 @@ export interface Backup {
 
 export function makeRepo(db: PlannerDB) {
   /** Ends the running entry, if any. Call inside a transaction on timeEntries. */
+  /** Notes the Google events of blocks about to be deleted, so the next sync deletes them there too. */
+  async function forgetAtGoogle(blocks: CalendarBlock[]): Promise<void> {
+    const ids = blocks.map((b) => b.externalId).filter((x): x is string => !!x)
+    if (ids.length === 0) return
+    const row = await db.settings.get('settings')
+    const googleDeleted = [...new Set([...(row?.googleDeleted ?? []), ...ids])]
+    if (row) await db.settings.update('settings', { googleDeleted })
+    else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, googleDeleted })
+  }
+
   async function stopRunning(now: number, onlyTaskId?: string): Promise<void> {
     const running = await db.timeEntries.filter((e) => e.end === null).toArray()
     for (const e of running) {
@@ -161,8 +174,9 @@ export function makeRepo(db: PlannerDB) {
 
     /** Deletes a task with its tracked time and images. Blocks planned for it go too. */
     async deleteTask(id: string): Promise<void> {
-      await db.transaction('rw', db.tasks, db.timeEntries, db.blocks, db.attachments, async () => {
+      await db.transaction('rw', [db.tasks, db.timeEntries, db.blocks, db.attachments, db.settings], async () => {
         await db.timeEntries.where('taskId').equals(id).delete()
+        await forgetAtGoogle(await db.blocks.where('taskId').equals(id).toArray())
         await db.blocks.where('taskId').equals(id).delete()
         await db.attachments.where('taskId').equals(id).delete()
         await db.tasks.delete(id)
@@ -234,11 +248,13 @@ export function makeRepo(db: PlannerDB) {
     },
 
     /** Changes a block. When the only time box of a task gets a new length, that is the task's duration from then on. */
-    async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space' | 'color'>>): Promise<void> {
+    async updateBlock(id: string, patch: Partial<Pick<CalendarBlock, 'title' | 'start' | 'end' | 'type' | 'taskId' | 'space' | 'color'>>, now = Date.now()): Promise<void> {
       await db.transaction('rw', db.blocks, db.tasks, async () => {
         const old = await db.blocks.get(id)
         if (!old) return
-        await db.blocks.update(id, patch)
+        // A block that lives at Google too remembers the change, so the next sync passes it on.
+        const atGoogle = old.externalId && (patch.title !== undefined || patch.start !== undefined || patch.end !== undefined)
+        await db.blocks.update(id, atGoogle ? { ...patch, modifiedAt: now } : patch)
         const block = { ...old, ...patch }
         if (!block.taskId || block.type !== 'planned' || block.source !== 'local') return
         const length = Math.round((block.end - block.start) / 60_000)
@@ -249,7 +265,11 @@ export function makeRepo(db: PlannerDB) {
     },
 
     async deleteBlock(id: string): Promise<void> {
-      await db.blocks.delete(id)
+      await db.transaction('rw', db.blocks, db.settings, async () => {
+        const block = await db.blocks.get(id)
+        if (block) await forgetAtGoogle([block])
+        await db.blocks.delete(id)
+      })
     },
 
     /* ----- images ----- */
@@ -412,7 +432,12 @@ export function makeRepo(db: PlannerDB) {
         const existing = await db.blocks.where('source').equals('google').toArray()
         const row = await db.settings.get('settings')
         const colors = row?.googleColors ?? {}
-        const { add, update, remove } = reconcileEvents(existing, incoming, from, to)
+        const result = reconcileEvents(existing, incoming, from, to)
+        // A change made here that Google has not heard of yet is not overwritten; the next sync passes it on.
+        const dirty = new Set(existing.filter(isDirty).map((b) => b.id))
+        const add = result.add
+        const update = result.update.filter((u) => !dirty.has(u.id))
+        const remove = result.remove.filter((id) => !dirty.has(id))
         // A colour picked here is not Google's to change: updates touch title and time only, new events take the colour of their title.
         for (const e of add) await db.blocks.add({ id: uid(), taskId: null, title: e.title, start: e.start, end: e.end, type: 'external', space: null, source: 'google', externalId: e.externalId, color: colors[e.title] ?? null })
         for (const { id, ...patch } of update) await db.blocks.update(id, patch)
@@ -420,6 +445,56 @@ export function makeRepo(db: PlannerDB) {
         if (row) await db.settings.update('settings', { googleSyncedAt: now })
         else await db.settings.add({ id: 'settings', ...DEFAULT_SETTINGS, googleSyncedAt: now })
         return { added: add.length, updated: update.length, removed: remove.length }
+      })
+    },
+
+    /** What the next sync has to tell Google: events deleted here, dayplanner blocks from `from` on
+        that Google has never seen, and blocks changed here since they were last written. */
+    async googlePending(from: number): Promise<{ deleted: string[]; insert: CalendarBlock[]; patch: CalendarBlock[] }> {
+      const row = await db.settings.get('settings')
+      const blocks = await db.blocks.toArray()
+      return {
+        deleted: row?.googleDeleted ?? [],
+        insert: blocks.filter((b) => b.source === 'local' && !b.externalId && b.end > from && b.end > b.start),
+        patch: blocks.filter((b) => b.externalId && isDirty(b)),
+      }
+    },
+
+    /** Records that a block was written to Google as the event `externalId`. */
+    async markPushed(id: string, externalId: string, at: number): Promise<void> {
+      await db.blocks.update(id, { externalId, pushedAt: at })
+    },
+
+    /** Forgets deletions that Google has now been told of. */
+    async clearGoogleDeleted(ids: string[]): Promise<void> {
+      if (ids.length === 0) return
+      await db.transaction('rw', db.settings, async () => {
+        const row = await db.settings.get('settings')
+        if (row) await db.settings.update('settings', { googleDeleted: (row.googleDeleted ?? []).filter((x) => !ids.includes(x)) })
+      })
+    },
+
+    /** Brings dayplanner's own blocks in line with their events at Google, between two instants:
+        a block moved or renamed in Google follows, one deleted in Google goes here too.
+        Blocks changed here since `since` keep their change for the next sync. */
+    async applyOwnEvents(own: Array<{ blockId: string; externalId: string; title: string; start: number; end: number }>, from: number, to: number, since: number): Promise<{ updated: number; removed: number }> {
+      return db.transaction('rw', db.blocks, async () => {
+        const seen = new Set<string>()
+        let updated = 0
+        for (const e of own) {
+          seen.add(e.blockId)
+          const b = await db.blocks.get(e.blockId)
+          if (!b || (b.modifiedAt ?? 0) > since) continue
+          if (b.externalId !== e.externalId || b.title !== e.title || b.start !== e.start || b.end !== e.end) {
+            await db.blocks.update(b.id, { externalId: e.externalId, title: e.title, start: e.start, end: e.end, pushedAt: since })
+            updated++
+          }
+        }
+        const gone = await db.blocks
+          .filter((b) => b.source === 'local' && !!b.externalId && !seen.has(b.id) && b.end > from && b.start < to && (b.modifiedAt ?? 0) <= since)
+          .primaryKeys()
+        await db.blocks.bulkDelete(gone)
+        return { updated, removed: gone.length }
       })
     },
 
@@ -451,7 +526,7 @@ export function makeRepo(db: PlannerDB) {
     async disconnectGoogle(): Promise<void> {
       await db.transaction('rw', db.blocks, db.settings, async () => {
         await db.blocks.where('source').equals('google').delete()
-        await db.settings.update('settings', { googleSyncedAt: null })
+        await db.settings.update('settings', { googleSyncedAt: null, googleDeleted: [] })
       })
     },
 
