@@ -101,7 +101,17 @@ Offene Aufgaben vergangener Tage wandern beim Öffnen der App nach oben auf die 
 
 ## Veröffentlichen
 
-`npm run build` erzeugt `out/`. Der Ordner lässt sich auf jedem statischen Hosting ablegen, solange die App an der Wurzel der Domain liegt (zum Beispiel Vercel, Netlify, Cloudflare Pages). Ein Unterpfad wie bei GitHub Pages ohne eigene Domain wird derzeit nicht unterstützt. Für Google Kalender muss die Adresse der veröffentlichten App als JavaScript-Quelle bei der Client-ID eingetragen sein.
+`npm run build` erzeugt `out/`. Der Ordner lässt sich auf jedem statischen Hosting ablegen (zum Beispiel Vercel, Netlify, Cloudflare Pages, GitHub Pages).
+
+Soll die App nicht an der Wurzel der Domain liegen, sondern in einem Ordner, bekommt der Build den Pfad mit:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/dayplanner npm run build
+```
+
+Links, Dateien, Service Worker und Web-App-Manifest richten sich dann nach diesem Ordner; `out/` wird als `dayplanner/` auf den Server gelegt. So läuft die App unter [samir-ahmedin.de/dayplanner](https://samir-ahmedin.de/dayplanner/).
+
+Für Google Kalender muss die Adresse der veröffentlichten App als JavaScript-Quelle bei der Client-ID eingetragen sein.
 
 ## Grenzen und nächste Schritte
 

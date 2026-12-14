@@ -26,7 +26,7 @@ function ShelfTask({ task, onAuto }: { task: Task; onAuto: (task: Task) => void 
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { type: 'task' } })
   const project = task.projectId ? projectById.get(task.projectId) : undefined
   return (
-    <li ref={setNodeRef} {...listeners} data-shelf-task={task.id} className={cx('flex cursor-grab touch-manipulation items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1 pl-2.5 select-none active:cursor-grabbing', isDragging && 'opacity-40')}>
+    <li ref={setNodeRef} {...listeners} data-shelf-task={task.id} className={cx('flex cursor-grab touch-manipulation items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1 pl-2.5 select-none [-webkit-touch-callout:none] active:cursor-grabbing max-lg:w-56 max-lg:shrink-0', isDragging && 'opacity-40')}>
       <Dot color={project?.color} />
       <button type="button" onClick={() => ui.editTask(task.id)} className="min-w-0 flex-1 truncate rounded text-left text-sm font-medium">
         {task.title}
@@ -49,22 +49,24 @@ function TaskShelf({ days, onAuto, message }: { days: ISODate[]; onAuto: (task: 
     .map((g) => ({ ...g, tasks: openTasksOf(tasks, g.key).filter((x) => !boxed.has(x.id)) }))
     .filter((g) => g.tasks.length > 0)
   return (
-    <section aria-labelledby="shelf-title" className="flex min-h-0 shrink-0 flex-col rounded-xl border border-line bg-surface-2/40 max-lg:max-h-52 lg:w-72">
-      <div className="px-3 pt-3">
+    // Beside the grid on wide screens. On narrow ones a strip above it that scrolls sideways, so the grid keeps its height.
+    <section aria-labelledby="shelf-title" className="flex min-h-0 shrink-0 flex-col rounded-xl border border-line bg-surface-2/40 lg:w-72">
+      <div className="px-3 pt-2.5 lg:pt-3">
         <h2 id="shelf-title" className="font-semibold">
           {t('shelfTitle')}
         </h2>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">{t('shelfHint')}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted max-lg:hidden">{t('shelfHint')}</p>
+        <p className="text-xs text-muted lg:hidden">{t('shelfHintTouch')}</p>
         <p role="status" className="mt-1 text-xs font-medium empty:hidden">
           {message}
         </p>
       </div>
-      <div className="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+      <div className="mt-2 min-h-0 flex-1 px-3 pb-3 max-lg:flex max-lg:gap-4 max-lg:overflow-x-auto lg:space-y-3 lg:overflow-y-auto">
         {groups.length === 0 && <p className="text-sm text-muted">{t('shelfEmpty')}</p>}
         {groups.map((g) => (
-          <div key={g.key}>
+          <div key={g.key} className="max-lg:shrink-0">
             <h3 className="mb-1 text-xs font-medium text-muted">{g.label}</h3>
-            <ul className="space-y-1.5" aria-label={g.label}>
+            <ul className="max-lg:flex max-lg:gap-1.5 lg:space-y-1.5" aria-label={g.label}>
               {g.tasks.map((task) => (
                 <ShelfTask key={task.id} task={task} onAuto={onAuto} />
               ))}

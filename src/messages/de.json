@@ -323,7 +323,8 @@
     "shelfInbox": "Eingang",
     "autoSlot": "Nächste freie Zeit für „{title}“",
     "autoDone": "„{title}“: {day}, {time}",
-    "autoNone": "Für „{title}“ ist in den nächsten sieben Tagen zwischen 8 und 20 Uhr nichts frei."
+    "autoNone": "Für „{title}“ ist in den nächsten sieben Tagen zwischen 8 und 20 Uhr nichts frei.",
+    "shelfHintTouch": "Gedrückt halten, dann auf Tag und Uhrzeit ziehen."
   },
   "plan": {
     "titleAccent": "Die Woche",
@@ -403,7 +404,7 @@
     "featuresTitleA": "Passt sich an,",
     "featuresTitleB": "wie du arbeitest",
     "f1": "Liste oder Timeboxing",
-    "f1Text": "An manchen Tagen reicht eine Liste zum Abhaken. An anderen brauchst du feste Zeiten. Ein Schalter wechselt zwischen beidem, die Aufgaben bleiben dieselben.",
+    "f1Text": "An manchen Tagen reicht eine Liste zum Abhaken. An anderen brauchst du feste Zeiten: Zieh Aufgaben in den Kalender, belegte Zeiten werden umgangen. Ein Schalter wechselt zwischen beidem, die Aufgaben bleiben dieselben.",
     "f2": "Arbeit und Privat",
     "f2Text": "Zwei Bereiche, ein Planer. Blende Arbeit aus, wenn Feierabend ist, oder Privat, wenn du dich konzentrieren willst. Oder sieh dir beides zusammen an.",
     "f3": "Google Kalender",

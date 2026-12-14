@@ -2,6 +2,7 @@
 
 import { NextIntlClientProvider } from 'next-intl'
 import { useEffect, type ReactNode } from 'react'
+import { BASE_PATH } from '@/lib/base'
 import { DataProvider, useData } from '@/lib/data'
 import de from '@/messages/de.json'
 import en from '@/messages/en.json'
@@ -51,7 +52,7 @@ export function Providers({ children }: { children: ReactNode }) {
   // The service worker keeps the app available offline. Not in development, where it would
   // serve stale files while the code changes.
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${BASE_PATH}/sw.js`).catch(() => {})
   }, [])
   return (
     <DataProvider>

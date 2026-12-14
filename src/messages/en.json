@@ -323,7 +323,8 @@
     "shelfInbox": "Inbox",
     "autoSlot": "Next free time for “{title}”",
     "autoDone": "“{title}”: {day}, {time}",
-    "autoNone": "Nothing is free for “{title}” in the next seven days between 8 am and 8 pm."
+    "autoNone": "Nothing is free for “{title}” in the next seven days between 8 am and 8 pm.",
+    "shelfHintTouch": "Press and hold, then drag onto a day and time."
   },
   "plan": {
     "titleAccent": "Plan",
@@ -403,7 +404,7 @@
     "featuresTitleA": "Adapts",
     "featuresTitleB": "to how you work",
     "f1": "List or timeboxing",
-    "f1Text": "Some days a list to tick off is enough. On others you need fixed times. One switch changes between the two; the tasks stay the same.",
+    "f1Text": "Some days a list to tick off is enough. On others you need fixed times: drag tasks into the calendar, and taken times are avoided. One switch changes between the two; the tasks stay the same.",
     "f2": "Work and private",
     "f2Text": "Two spaces, one planner. Hide work when the day is over, or private when you want to concentrate. Or look at both together.",
     "f3": "Google Calendar",

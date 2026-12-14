@@ -4,12 +4,13 @@ import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/providers'
+import { BASE_PATH } from '@/lib/base'
 
 export const metadata: Metadata = {
   title: 'dayplanner',
   description: 'Tage und Wochen im Griff: Aufgaben abhaken oder als Zeitblöcke planen, Zeit erfassen, Arbeit und Privat trennen. Alle Daten bleiben auf deinem Gerät.',
-  manifest: '/manifest.webmanifest',
-  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon.png' },
+  manifest: `${BASE_PATH}/manifest.webmanifest`,
+  icons: { icon: [{ url: `${BASE_PATH}/icon.svg`, type: 'image/svg+xml' }, { url: `${BASE_PATH}/icon-192.png`, sizes: '192x192', type: 'image/png' }], apple: `${BASE_PATH}/apple-touch-icon.png` },
   appleWebApp: { capable: true, title: 'dayplanner', statusBarStyle: 'black-translucent' },
 }
 
